@@ -3,17 +3,30 @@ import {Composition} from "remotion";
 import {Reel} from "./Reel";
 import {ReelProps} from "./types";
 
+const w = (s: string, a: number, b: number) => {
+  const ws = s.split(" ");
+  const d = (b - a) / ws.length;
+  return ws.map((x, i) => ({w: x, start: a + i * d, end: a + (i + 1) * d}));
+};
+
 const defaultProps: ReelProps = {
   channelName: "@GyaanReels",
-  template: "kinetic",
-  theme: {bg1: "#0a0a1f", bg2: "#2b0a4d", accent: "#00f0ff", accent2: "#ff2bd6", text: "#ffffff"},
-  fontKey: "hind",
-  durationSec: 6,
-  seed: 1,
+  series: {name: "Exam Formula Lab", part: 1},
+  style: "paper",
+  theme: {mode: "light", bg: "#f7ecd3", bg2: "#efdfb8", ink: "#1b1f2e", muted: "#6b6350", accent: "#e03b3b", accent2: "#2563eb",
+    accent3: "#15803d", accent4: "#7c3aed", card: "#ffffff", border: "#1b1f2e", pill: "#e03b3b", pillText: "#ffffff"},
+  fontKey: "poppins",
+  durationSec: 8,
+  chapters: ["Formula"],
+  seed: 3,
   transition: "slide",
   scenes: [
-    {text: "क्या आप जानते हैं", start: 0.3, end: 2, emoji: "🧠", emphasis: ["जानते"], stat: null,
-      words: [{w: "क्या", start: 0.3, end: 0.7}, {w: "आप", start: 0.7, end: 1.0}, {w: "जानते", start: 1.0, end: 1.5}, {w: "हैं", start: 1.5, end: 2}]},
+    {type: "hook", chapter: "Formula", title: "Mirror formula", start: 0.3, end: 3,
+      lines: [{caption: "Mirror formula yaad nahi rehta", start: 0.3, end: 3, words: w("Mirror formula yaad nahi rehta", 0.3, 3)}],
+      data: {big: "Mirror formula yaad nahi rehta?", sub: ""}},
+    {type: "formula", chapter: "Formula", title: "Formula", start: 3.2, end: 8,
+      lines: [{caption: "Ye lo asaan trick", start: 3.2, end: 8, words: w("Ye lo asaan trick", 3.2, 8)}],
+      data: {formulas: [{label: "MIRROR = MORE", latex: "\\frac{1}{v}+\\frac{1}{u}=\\frac{1}{f}", note: "plus wala", tone: "blue"}]}},
   ],
 };
 
@@ -21,13 +34,11 @@ export const Root: React.FC = () => (
   <Composition
     id="Reel"
     component={Reel}
-    durationInFrames={180}
+    durationInFrames={240}
     fps={30}
     width={1080}
     height={1920}
     defaultProps={defaultProps}
-    calculateMetadata={({props}) => ({
-      durationInFrames: Math.max(30, Math.ceil(props.durationSec * 30)),
-    })}
+    calculateMetadata={({props}) => ({durationInFrames: Math.max(30, Math.ceil(props.durationSec * 30))})}
   />
 );

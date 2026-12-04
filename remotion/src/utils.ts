@@ -1,30 +1,31 @@
-import {Scene, Word} from "./types";
+import {spring} from "remotion";
+import {Scene} from "./types";
 
-export const clean = (w: string) => w.replace(/[।,.!?"'“”‘’:;—\-…()]/g, "").trim();
+export const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 
-export const getSceneIndex = (scenes: Scene[], t: number) => {
+export const sceneIndexAt = (scenes: Scene[], t: number) => {
   let idx = 0;
-  for (let i = 0; i < scenes.length; i++) {
-    if (t >= scenes[i].start - 0.05) idx = i;
-  }
+  for (let i = 0; i < scenes.length; i++) if (t >= scenes[i].start - 0.05) idx = i;
   return idx;
 };
 
-export const activeWord = (scenes: Scene[], t: number): (Word & {sceneIndex: number}) | null => {
-  let found: (Word & {sceneIndex: number}) | null = null;
-  scenes.forEach((s, si) => {
-    s.words.forEach((w) => {
-      if (t >= w.start) found = {...w, sceneIndex: si};
-    });
-  });
-  return found;
+// scene ke andar spring pop (t = scene start se seconds)
+export const pop = (t: number, at: number, fps = 30, damping = 14) =>
+  clamp(spring({frame: Math.max(0, Math.round((t - at) * fps)), fps, config: {damping, stiffness: 170, mass: 0.7}}), 0, 1.2);
+
+// i-th item kab dikhe (scene ke pehle ~65% me barabar spacing)
+export const revealAt = (i: number, n: number, dur: number) => 0.3 + (i / Math.max(1, n)) * dur * 0.65;
+
+export const parseStat = (v: string) => {
+  const m = String(v).match(/^([^\d\-]*)(-?[\d,]*\.?\d+)(.*)$/);
+  if (!m) return null;
+  const num = parseFloat(m[2].replace(/,/g, ""));
+  return {pre: m[1], num, post: m[3], decimals: (m[2].split(".")[1] || "").length, comma: m[2].includes(",")};
 };
 
-export const keyword = (s: Scene) => {
-  if (s.emphasis && s.emphasis.length) return clean(s.emphasis[0]);
-  const words = s.text.split(" ").map(clean).filter(Boolean);
-  return words.sort((a, b) => b.length - a.length)[0] ?? "";
+export const fmtNum = (n: number, decimals: number, comma: boolean) => {
+  const s = n.toFixed(decimals);
+  return comma ? Number(s).toLocaleString("en-US", {minimumFractionDigits: decimals, maximumFractionDigits: decimals}) : s;
 };
 
-export const outline = (px = 8) =>
-  `-${px}px -${px}px 0 #000, ${px}px -${px}px 0 #000, -${px}px ${px}px 0 #000, ${px}px ${px}px 0 #000, 0 ${px + 4}px ${px * 2}px rgba(0,0,0,0.6)`;
+export const bigSize = (text: string, max = 120) => (text.length <= 22 ? max : text.length <= 38 ? max * 0.84 : max * 0.7);
