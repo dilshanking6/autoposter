@@ -1,0 +1,4 @@
+requests>=2.31
+edge-tts>=6.1.12
+numpy>=1.26
+cloudinary>=1.40

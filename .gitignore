@@ -1,0 +1,6 @@
+work/
+out/
+node_modules/
+remotion/props.json
+remotion/public/audio.wav
+__pycache__/
