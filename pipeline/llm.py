@@ -1,7 +1,6 @@
 """Multi-provider LLM with automatic switching: Groq / Gemini / OpenRouter (jo keys available ho)."""
 import json
 import os
-import random
 import re
 import time
 
@@ -23,35 +22,37 @@ def _openai_compat(url, key, model, system, prompt, max_tokens, json_mode=True):
         body["response_format"] = {"type": "json_object"}
     r = requests.post(url, json=body, headers={"Authorization": f"Bearer {key}"}, timeout=180)
     if not r.ok:
-        raise RuntimeError(f"{r.status_code} {r.text[:300]}")
+        raise RuntimeError(f"{r.status_code} ({model}) {r.text[:300]}")
     return r.json()["choices"][0]["message"]["content"]
 
 
 def _gemini(system, prompt, max_tokens):
-    model = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+    model = "gemini-3.5-flash-lite"
+    base = "https://generativelanguage.googleapis.com"
+    url = base + "/v1beta/models/" + model + ":generateContent"
     body = {"systemInstruction": {"parts": [{"text": system}]},
             "contents": [{"parts": [{"text": prompt}]}],
-            "generationConfig": {"temperature": 0.8, "responseMimeType": "application/json", "maxOutputTokens": max_tokens}}
+            "generationConfig": {"temperature": 0.8, "responseMimeType": "application/json", "maxOutputTokens": min(max_tokens, 8192)}}
     r = requests.post(url, json=body, params={"key": os.environ["GEMINI_API_KEY"]}, timeout=180)
     if not r.ok:
-        raise RuntimeError(f"{r.status_code} {r.text[:300]}")
+        raise RuntimeError(f"{r.status_code} ({model}) {r.text[:300]}")
     return r.json()["candidates"][0]["content"]["parts"][0]["text"]
 
 
 def _providers():
     p = []
-    if os.getenv("GROQ_API_KEY"):
-        p.append(("groq", lambda s, u, m: _openai_compat(
-            "https://api.groq.com/openai/v1/chat/completions", os.environ["GROQ_API_KEY"],
-            os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile"), s, u, min(m, 8000))))
     if os.getenv("GEMINI_API_KEY"):
         p.append(("gemini", _gemini))
     if os.getenv("OPENROUTER_API_KEY"):
+        or_url = "https://openrouter.ai" + "/api/v1/chat/completions"
         p.append(("openrouter", lambda s, u, m: _openai_compat(
-            "https://openrouter.ai/api/v1/chat/completions", os.environ["OPENROUTER_API_KEY"],
-            os.getenv("OPENROUTER_MODEL", "meta-llama/llama-3.3-70b-instruct:free"), s, u, m, json_mode=False)))
-    random.shuffle(p)
+            or_url, os.environ["OPENROUTER_API_KEY"],
+            "openrouter/free", s, u, m, json_mode=False)))
+    if os.getenv("GROQ_API_KEY"):
+        gq_url = "https://api.groq.com" + "/openai/v1/chat/completions"
+        p.append(("groq", lambda s, u, m: _openai_compat(
+            gq_url, os.environ["GROQ_API_KEY"],
+            "llama-3.1-8b-instant", s, u, min(m, 8000))))
     return p
 
 
