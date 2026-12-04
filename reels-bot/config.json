@@ -3,8 +3,12 @@
   "voice": "hi-IN-MadhurNeural",
   "posts_per_day": 2,
   "slots_ist": ["08:00", "12:30", "17:00", "19:30", "21:30"],
-  "min_sec": 14,
-  "max_sec": 20,
-  "fps": 30,
-  "extra_hashtags": ["#reels", "#viral", "#hindi"]
+  "min_sec": 85,
+  "max_sec": 135,
+  "render_scale": 0.6666666666666666,
+  "extra_hashtags": ["#reels", "#hindi", "#learning"],
+  "reply_to_comments": true,
+  "reply_to_dms": true,
+  "max_dm_per_run": 40,
+  "max_comment_replies_per_run": 10
 }

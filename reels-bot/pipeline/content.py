@@ -1,79 +1,236 @@
+import json
 import re
-import xml.etree.ElementTree as ET
-
-import requests
 
 from .llm import ask_json
-from .styles import NICHES
+from .sources import (github_material, hn_material, devto_material, wiki_material)
+from .styles import CATS
 
 SYSTEM = (
-    "Tum ek top Indian Instagram Reels scriptwriter ho. Tum sirf valid JSON dete ho. "
-    "Script Hindi me, Devanagari lipi me likho (English shabd bhi Devanagari me, jaise 'एआई', 'सैलरी'), "
-    "taaki Hindi AI voice sahi bole. Sirf sach aur widely-known facts likho, jhooth ya bhramak daava nahi."
+    "Tum ek top Indian educational Reels scriptwriter aur fact-checker ho. Tum sirf valid JSON dete ho. "
+    "Jhooth, andaza ya bhramak daava kabhi nahi likhte."
 )
 
-
-def fetch_trends():
-    try:
-        r = requests.get("https://trends.google.com/trending/rss?geo=IN", timeout=15,
-                         headers={"User-Agent": "Mozilla/5.0"})
-        r.raise_for_status()
-        root = ET.fromstring(r.content)
-        return [i.findtext("title") for i in root.iter("item") if i.findtext("title")][:15]
-    except Exception as ex:
-        print(f"[trends] skip: {ex}")
-        return []
+TYPES = {"hook", "title", "bullets", "formula", "compare", "steps", "stat", "bars", "callout", "code", "repo", "phone", "timeline", "recap"}
+DEVA = re.compile(r"[\u0900-\u097F]")
 
 
-def _validate(d):
-    lines = d.get("lines")
-    assert isinstance(lines, list) and 5 <= len(lines) <= 7, "lines 5-7 honi chahiye"
-    total = 0
-    for l in lines:
-        assert isinstance(l.get("text"), str) and l["text"].strip(), "empty line"
-        assert re.search(r"[\u0900-\u097F]", l["text"]), "Devanagari nahi hai"
-        total += len(l["text"].split())
-    assert 28 <= total <= 62, f"total words {total} range se bahar"
-    assert isinstance(d.get("caption"), str) and d["caption"].strip(), "caption missing"
-    assert d.get("topic"), "topic missing"
+# ---------- topic + material ----------
+def gather(cat, state, rng):
+    c = CATS[cat]
+    used = set(state.get("used", []))
+    recent = [p["topic"] for p in state["posts"][-40:] if p.get("category") == cat]
+    src = c["src"]
+    m = None
+    if src == "github":
+        m = github_material(c["gh_queries"], used, rng)
+    elif src in ("hn_show", "hn_ai"):
+        m = hn_material(src, used, rng)
+    elif src == "devto":
+        m = devto_material(c["tags"], used, rng)
+    elif src == "wiki":
+        d = ask_json(SYSTEM, f"""Category: {c['desc']}
+Aisa ek topic chuno jiska English Wikipedia page ho (exact title). In topics repeat mat karna: {', '.join(recent) or 'koi nahi'}.
+JSON: {{"topic": "short Hinglish topic", "wiki_title": "Exact Wikipedia Title"}}""", max_tokens=300)
+        m = wiki_material(d["wiki_title"])
+        if m:
+            m["topic_hint"] = d["topic"]
+    else:  # none (exam)
+        d = ask_json(SYSTEM, f"""Category: {c['desc']}
+Ek specific, exam-relevant topic chuno (class + subject + chapter + concept). Repeat mat karna: {', '.join(recent) or 'koi nahi'}.
+JSON: {{"topic": "Class ? Subject - Concept"}}""", max_tokens=300)
+        m = {"url": "", "title": d["topic"], "text": "", "facts": "", "topic_hint": d["topic"]}
+    if not m:
+        raise RuntimeError(f"{cat}: material nahi mila (source down ya sab repeat). Baad me phir try hoga.")
+    return m
 
 
-def make_script(niche, tone, recent_topics, trends):
-    n = NICHES[niche]
-    prompt = f"""
-Niche: {n['desc']}
-Tone: {tone}  (serious = gehra/suspense, energetic = tez/josh, storytelling = hook -> kahani -> twist)
-Video length: 14-20 second. Total 38-50 shabd, 5 se 6 lines.
+# ---------- validation / cleaning ----------
+def _latex(s):
+    # JSON me "\frac" -> formfeed jaisi galtiyan thik karo
+    return (s.replace("\x0c", "\\f").replace("\x08", "\\b").replace("\t", "\\t").replace("\r", "\\r").replace("\n", "\\n")
+            .replace("\x07", "\\a").replace("\x0b", "\\v"))
 
-Aaj ke India trending topics (sirf inspiration, tabhi use karo jab niche se natural match ho, warna ignore):
-{', '.join(trends) if trends else 'koi data nahi'}
 
-In topics ko REPEAT mat karna: {', '.join(recent_topics[-25:]) if recent_topics else 'koi nahi'}
+def _s(x, n=120):
+    return " ".join(str(x or "").split())[:n]
 
-Structure:
-- Line 1 = HOOK (max 9 shabd, scroll rokne wala, sawal ya shocking sach)
-- Beech ki lines = ek-ek punchy fact/point (har line chhoti)
-- Last line = CTA (jaise 'ऐसे और फैक्ट्स के लिए फॉलो करें') ya open-loop
 
-Sirf is JSON format me jawab do:
-{{
- "topic": "short topic name (Hinglish)",
- "lines": [
-   {{"text": "Devanagari line", "emoji": "ek relevant emoji", "emphasis": ["line me maujood 1 ya 2 important shabd, exactly waise hi"],
-     "stat": null}}
- ],
- "caption": "Instagram caption, 1-2 line Hindi/Hinglish, curiosity wali",
- "hashtags": ["#tag1", "#tag2", "... 8 se 10 tags"]
-}}
-"stat" sirf tab bharo jab line me koi pakka sach number ho: {{"value": "72%", "label": "chhota label"}}, warna null.
-"""
-    d = ask_json(SYSTEM, prompt, _validate)
-    for l in d["lines"]:
-        l["text"] = " ".join(l["text"].split())
-        l["emoji"] = (l.get("emoji") or "✨")[:4]
-        words = l["text"].split()
-        l["emphasis"] = [w for w in (l.get("emphasis") or []) if any(w in x or x in w for x in words)][:2]
-        st = l.get("stat")
-        l["stat"] = st if isinstance(st, dict) and st.get("value") and st.get("label") else None
+def _clean_data(t, d, scene):
+    d = d if isinstance(d, dict) else {}
+    if t in ("hook", "title"):
+        return {"big": _s(d.get("big") or scene.get("title"), 90), "sub": _s(d.get("sub"), 90)}
+    if t == "bullets":
+        it = [{"icon": _s(i.get("icon") or "✨", 4), "head": _s(i.get("head"), 50), "sub": _s(i.get("sub"), 70)}
+              for i in d.get("items", []) if isinstance(i, dict) and i.get("head")][:4]
+        return {"items": it} if len(it) >= 2 else None
+    if t == "formula":
+        fs = [{"label": _s(f.get("label"), 34), "latex": _latex(str(f.get("latex", ""))), "note": _s(f.get("note"), 60), "tone": f.get("tone", "blue")}
+              for f in d.get("formulas", []) if isinstance(f, dict) and f.get("latex")][:2]
+        return {"formulas": fs} if fs else None
+    if t == "compare":
+        def side(x):
+            x = x if isinstance(x, dict) else {}
+            pts = [_s(p, 60) for p in x.get("points", []) if p][:3]
+            return {"head": _s(x.get("head"), 28), "points": pts} if x.get("head") and pts else None
+        l, r = side(d.get("left")), side(d.get("right"))
+        return {"left": l, "right": r} if l and r else None
+    if t == "steps":
+        it = [_s(i, 60) for i in d.get("items", []) if i][:5]
+        return {"items": it} if len(it) >= 3 else None
+    if t == "stat":
+        return {"value": _s(d.get("value"), 14), "label": _s(d.get("label"), 50), "sub": _s(d.get("sub"), 70)} if d.get("value") else None
+    if t == "bars":
+        it = []
+        for i in d.get("items", []):
+            try:
+                it.append({"label": _s(i["label"], 22), "value": float(i["value"])})
+            except Exception:
+                pass
+        return {"items": it[:5], "unit": _s(d.get("unit"), 4)} if len(it) >= 2 else None
+    if t == "callout":
+        k = d.get("kind", "tip")
+        return {"kind": k if k in ("trap", "tip", "remember") else "tip", "text": _s(d.get("text") or scene.get("title"), 110)}
+    if t == "code":
+        ln = [str(x)[:44] for x in d.get("lines", []) if str(x).strip()][:8]
+        return {"lang": _s(d.get("lang") or "terminal", 12), "lines": ln} if len(ln) >= 2 else None
+    if t == "repo":
+        return {}  # real data baad me inject hota hai
+    if t == "phone":
+        ms = [{"label": _s(m.get("label"), 14), "value": _s(m.get("value"), 8), "pct": float(m.get("pct", 60))}
+              for m in d.get("metrics", []) if isinstance(m, dict)][:4]
+        rows = [{"title": _s(r.get("title"), 22), "sub": _s(r.get("sub"), 26), "tag": _s(r.get("tag"), 8)}
+                for r in d.get("rows", []) if isinstance(r, dict) and r.get("title")][:4]
+        return {"screen_title": _s(d.get("screen_title") or scene.get("title"), 22), "metrics": ms, "rows": rows} if ms or rows else None
+    if t == "timeline":
+        it = [{"year": _s(i.get("year"), 12), "text": _s(i.get("text"), 70)} for i in d.get("items", []) if isinstance(i, dict) and i.get("text")][:5]
+        return {"items": it} if len(it) >= 3 else None
+    if t == "recap":
+        it = [_s(i, 60) for i in d.get("items", []) if i][:5]
+        return {"items": it} if len(it) >= 3 else None
+    return None
+
+
+def normalize(d, cat, material):
+    scenes = d.get("scenes")
+    assert isinstance(scenes, list) and 12 <= len(scenes) <= 22, "scenes 12-22 chahiye"
+    out, words, last_chapter = [], 0, "Intro"
+    for i, s in enumerate(scenes):
+        assert isinstance(s, dict), "scene dict nahi"
+        t = s.get("type") if s.get("type") in TYPES else "title"
+        if i == 0:
+            t = "hook"
+        if t == "repo" and not material.get("repo"):
+            t = "title"
+        data = _clean_data(t, s.get("data"), s)
+        if data is None:
+            t, data = "title", _clean_data("title", {}, s)
+        lines = []
+        for l in s.get("lines", [])[:3]:
+            sp, cp = _s(l.get("speech"), 160), _s(l.get("caption"), 160)
+            if sp and cp and DEVA.search(sp):
+                lines.append({"speech": sp, "caption": cp})
+                words += len(sp.split())
+        assert lines, f"scene {i}: lines nahi"
+        ch = _s(s.get("chapter"), 12) or last_chapter
+        last_chapter = ch
+        out.append({"type": t, "chapter": ch, "title": _s(s.get("title"), 60), "lines": lines, "data": data})
+    assert 190 <= words <= 400, f"speech words {words} range (190-400) se bahar"
+    assert sum(1 for s in out if s["type"] == "recap") >= 1, "recap scene chahiye"
+    assert len({s["chapter"] for s in out}) <= 6, "chapters 6 se zyada"
+    r = d.get("resource") or {}
+    secs = [{"heading": _s(x.get("heading"), 60), "points": [_s(p, 260) for p in x.get("points", []) if p][:10]}
+            for x in r.get("sections", []) if isinstance(x, dict) and x.get("points")][:8]
+    assert len(secs) >= 2, "resource sections chahiye"
+    d["scenes"], d["resource"] = out, {"title": _s(r.get("title") or d.get("topic"), 90), "sections": secs}
+    d["topic"] = _s(d.get("topic"), 80)
+    assert d["topic"] and d.get("caption"), "topic/caption missing"
+    if material.get("repo"):
+        for s in out:
+            if s["type"] == "repo":
+                s["data"] = dict(material["repo"])
     d["hashtags"] = [("#" + h.lstrip("#")).replace(" ", "") for h in (d.get("hashtags") or [])][:10]
-    return d
+
+
+PROMPT = """
+Category: {desc}
+Series: "{series}" — ye PART {part} hai. Tone: {tone}.
+
+{material_block}
+
+Poori video 90-130 second ki hogi (Hindi voice). Script ek JSON me do. Rules:
+- "scenes": 14 se 18 scenes. Har scene me 1-3 "lines". Har line 5-12 shabd. Total Hindi speech 250-320 shabd.
+- Har line me "speech" = Devanagari me (English shabd bhi Devanagari me likho, jaise 'एआई', 'रेपो'), aur "caption" = wahi baat Roman Hinglish me (chhota, casual).
+- Scene 1 type "hook": line 1 = shocking HOOK sawal/daava (scroll rokne wala), line 2 = series intro (jaise "{series}, part {part} — aaj hum ... seekhenge/dekhenge").
+- Phir 3 se 5 chapters me poori baat DEEP me samjhao: kya hai, kyun, kaise kaam karta hai, example, galtiyan/trap, practical use.
+- "chapter" = chhota Roman label (max 10 akshar), same chapter ke scenes ek ke baad ek. Total chapters 3 se 6.
+- Aakhri scene type "recap" (3-5 points). CTA tum mat likho, wo automatic judega.
+- Scene "type" aur uska "data" (sirf ye types):
+  hook/title: {{"big":"bada text","sub":""}}
+  bullets: {{"items":[{{"icon":"emoji","head":"..","sub":".."}}]}} (2-4)
+  formula: {{"formulas":[{{"label":"NAAM","latex":"LaTeX (backslash double: \\\\frac)","note":"..","tone":"blue|red|green|purple"}}]}} (1-2, sirf maths/science me)
+  compare: {{"left":{{"head":"..","points":[".."]}},"right":{{"head":"..","points":[".."]}}}}
+  steps: {{"items":["step1","step2","step3"]}} (3-5)
+  stat: {{"value":"758","label":"..","sub":".."}} (sirf pakka sach number)
+  bars: {{"items":[{{"label":"..","value":12}}],"unit":"%"}} (sirf pakke numbers)
+  callout: {{"kind":"trap|tip|remember","text":".."}}
+  code: {{"lang":"bash","lines":["$ command","# comment"]}} (max 8 lines, har line 40 akshar se kam; sirf tech/dev topics me)
+  repo: {{}} (sirf GitHub repo topic me, ek baar)
+  phone: {{"screen_title":"..","metrics":[{{"label":"..","value":"..","pct":70}}],"rows":[{{"title":"..","sub":"..","tag":".."}}]}} (app showcase me)
+  timeline: {{"items":[{{"year":"1879","text":".."}}]}} (3-5)
+  recap: {{"items":["..",".."]}}
+- Har scene ka "title" chhota Roman text.
+- "resource": PDF/notes ka content: {{"title":"..","sections":[{{"heading":"..","points":["poora, kaam ka point"]}}]}} — 4-6 sections, detail me (formulas text me, solved examples, steps, links/commands jo material me hain).
+- "topic" (short Hinglish), "caption" (Instagram caption, 2 line, curiosity), "hashtags" (8-10).
+{feedback}
+Sirf JSON:
+{{"topic":"","caption":"","hashtags":[],"scenes":[{{"chapter":"","type":"hook","title":"","lines":[{{"speech":"","caption":""}}],"data":{{}}}}],"resource":{{}}}}
+"""
+
+
+def make_script(cat, part, material, tone):
+    c = CATS[cat]
+    if material.get("text"):
+        mb = (f"MATERIAL (real source: {material['title']}). SIRF isi material se facts lo; jo isme nahi hai wo mat banao, "
+              f"numbers exactly yahi se lo:\n\"\"\"\n{material['text']}\n\"\"\"")
+    else:
+        mb = f"Topic: {material.get('topic_hint')}. Sirf pakke, NCERT/widely-known facts aur sahi formulas likho."
+    feedback = ""
+    for attempt in range(3):
+        prompt = PROMPT.format(desc=c["desc"], series=c["series"], part=part, tone=tone, material_block=mb, feedback=feedback)
+        d = ask_json(SYSTEM, prompt, validate=lambda x: normalize(x, cat, material), max_tokens=9000)
+        ok, issues = fact_check(d, material)
+        if ok:
+            return d
+        print("[factcheck] issues:", issues)
+        feedback = "PICHLI BAAR YE GALTIYAAN THI, inhe sahi karo:\n- " + "\n- ".join(issues)
+    raise RuntimeError("Fact-check 3 baar fail hua, isliye aaj post nahi kiya (galat info se behtar hai skip).")
+
+
+def fact_check(d, material):
+    compact = {"topic": d["topic"], "scenes": [{"type": s["type"], "lines": [l["caption"] for l in s["lines"]], "data": s["data"]} for s in d["scenes"]],
+               "resource": d["resource"]}
+    src = f"\nSOURCE MATERIAL:\n{material['text'][:4500]}" if material.get("text") else ""
+    r = ask_json(SYSTEM, f"""Tum strict fact-checker ho. Neeche educational video script hai. Check karo: formulas, numbers, dates, claims sahi hain?
+{'Source material se match karo; source me jo nahi hai wo galat/unsupported maano.' if src else 'Apne pakke knowledge se check karo.'}
+Chhoti style galtiyan ignore karo, sirf factual/formula/number errors batao.
+JSON: {{"ok": true/false, "issues": ["kaunsa scene/line + kya galat + sahi kya"]}}
+SCRIPT: {json.dumps(compact, ensure_ascii=False)[:9000]}{src}""", max_tokens=1200)
+    return bool(r.get("ok")), [str(i)[:300] for i in r.get("issues", [])][:6]
+
+
+# ---------- CTA ----------
+CTA_TEXT = {
+    "PDF": ("अगर आपको इस पूरे टॉपिक का पीडीएफ चाहिए, तो कमेंट में पीडीएफ लिखिए. लिंक सीधा आपके डीएम में आ जाएगा.",
+            "Agar is poore topic ka PDF chahiye, to comment me PDF likho. Link seedha DM me aa jayega."),
+    "LINK": ("अगर आपको इसका लिंक और पूरा वर्कफ़्लो चाहिए, तो कमेंट में लिंक लिखिए. सब कुछ सीधा डीएम में मिल जाएगा.",
+             "Agar iska link aur poora workflow chahiye, to comment me LINK likho. Sab kuch seedha DM me milega."),
+}
+
+
+def cta_scene(cat, part):
+    c = CATS[cat]
+    sp, cp = CTA_TEXT[c["keyword"]]
+    sp2 = "इस सीरीज़ का अगला पार्ट मिस मत करना, फॉलो कर लीजिए."
+    cp2 = f"Is series ka next part miss mat karna, follow kar lo."
+    return {"type": "cta", "chapter": "", "title": "Get it", "lines": [{"speech": sp, "caption": cp}, {"speech": sp2, "caption": cp2}],
+            "data": {"keyword": c["keyword"], "what": c["cta"]}}

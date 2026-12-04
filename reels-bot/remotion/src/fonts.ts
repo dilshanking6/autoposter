@@ -1,15 +1,17 @@
-import {loadFont as hind} from "@remotion/google-fonts/Hind";
-import {loadFont as mukta} from "@remotion/google-fonts/Mukta";
-import {loadFont as khand} from "@remotion/google-fonts/Khand";
-import {loadFont as baloo} from "@remotion/google-fonts/Baloo2";
-import {loadFont as noto} from "@remotion/google-fonts/NotoSansDevanagari";
+import {loadFont as poppins} from "@remotion/google-fonts/Poppins";
+import {loadFont as montserrat} from "@remotion/google-fonts/Montserrat";
+import {loadFont as outfit} from "@remotion/google-fonts/Outfit";
+import {loadFont as inter} from "@remotion/google-fonts/Inter";
+import {loadFont as lexend} from "@remotion/google-fonts/Lexend";
+import {loadFont as jbmono} from "@remotion/google-fonts/JetBrainsMono";
 
-const opts: any = {weights: ["700"], subsets: ["devanagari", "latin"]};
+const opts: any = {weights: ["600", "700", "800"], subsets: ["latin"]};
 
 export const FONTS: Record<string, string> = {
-  hind: hind("normal", opts).fontFamily,
-  mukta: mukta("normal", opts).fontFamily,
-  khand: khand("normal", opts).fontFamily,
-  baloo: baloo("normal", opts).fontFamily,
-  noto: noto("normal", opts).fontFamily,
+  poppins: poppins("normal", opts).fontFamily,
+  montserrat: montserrat("normal", opts).fontFamily,
+  outfit: outfit("normal", opts).fontFamily,
+  inter: inter("normal", opts).fontFamily,
+  lexend: lexend("normal", opts).fontFamily,
 };
+export const MONO = jbmono("normal", {weights: ["500", "700"], subsets: ["latin"]} as any).fontFamily;

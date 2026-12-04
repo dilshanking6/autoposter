@@ -3,16 +3,17 @@ import datetime as dt
 import json
 import os
 import random
+import re
 import shutil
 import subprocess
 from pathlib import Path
 
 from .audio import make_audio, word_timings
-from .brain import (load_state, save_state, pick_arm, plan_today, nearest_slot,
-                    refresh_metrics, now_ist)
+from .brain import (load_state, save_state, pick_arm, plan_today, nearest_slot, refresh_metrics, now_ist)
 from .config import CFG, ROOT
-from .content import fetch_trends, make_script
-from .styles import NICHES, TEMPLATES, TRANSITIONS, FONT_KEYS, THEMES, NICHE_THEMES
+from .content import gather, make_script, cta_scene
+from .pdfgen import make_pdf
+from .styles import CATS, FONT_KEYS, TRANSITIONS, pick_theme
 from . import social
 
 
@@ -24,6 +25,20 @@ def set_output(k, v):
             f.write(f"{k}={v}\n")
 
 
+def git_push(paths, msg):
+    if not os.getenv("GITHUB_ACTIONS"):
+        return
+    sh = lambda *a: subprocess.run(a, cwd=ROOT, check=False)
+    sh("git", "config", "user.name", "reel-bot")
+    sh("git", "config", "user.email", "reel-bot@users.noreply.github.com")
+    sh("git", "add", *paths)
+    if subprocess.run(["git", "diff", "--cached", "--quiet"], cwd=ROOT).returncode != 0:
+        sh("git", "commit", "-m", msg)
+        sh("git", "pull", "--rebase")
+        sh("git", "push")
+
+
+# ---------------- decide ----------------
 def cmd_decide():
     rng = random.Random()
     state = load_state()
@@ -47,17 +62,47 @@ def cmd_decide():
     set_output("slot", slot or "")
 
 
+# ---------------- render ----------------
 def render(props, audio_path, out_path):
     rem = ROOT / "remotion"
     shutil.copy(audio_path, rem / "public" / "audio.wav")
-    pj = rem / "props.json"
-    pj.write_text(json.dumps(props, ensure_ascii=False), encoding="utf-8")
-    cmd = ["npx", "remotion", "render", "src/index.ts", "Reel", str(out_path), f"--props={pj}",
-           "--codec=h264", "--audio-codec=aac", "--audio-bitrate=192k", "--crf=20",
-           "--pixel-format=yuv420p", "--concurrency=3", "--timeout=90000", "--enforce-audio-track"]
+    (rem / "props.json").write_text(json.dumps(props, ensure_ascii=False), encoding="utf-8")
+    scale = CFG.get("render_scale", 0.6666666666666666)
+    cmd = ["npx", "remotion", "render", "src/index.ts", "Reel", str(out_path), f"--props={rem / 'props.json'}",
+           "--codec=h264", "--audio-codec=aac", "--audio-bitrate=192k", "--crf=21", "--pixel-format=yuv420p",
+           f"--scale={scale}", "--concurrency=3", "--timeout=120000", "--enforce-audio-track"]
     subprocess.run(cmd, cwd=rem, check=True)
+    if scale != 1:  # even/exact 720x1280 pakka karo
+        dims = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",
+                               "-of", "csv=p=0", str(out_path)], capture_output=True, text=True).stdout.strip()
+        if dims != "720,1280":
+            tmp = out_path.with_name("fixed.mp4")
+            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(out_path), "-vf", "scale=720:1280", "-c:v", "libx264",
+                            "-crf", "21", "-pix_fmt", "yuv420p", "-c:a", "copy", str(tmp)], check=True)
+            tmp.replace(out_path)
 
 
+def pages_base():
+    if os.getenv("PAGES_BASE"):
+        return os.environ["PAGES_BASE"].rstrip("/")
+    owner, name = os.getenv("GITHUB_REPOSITORY", "user/repo").split("/")
+    return f"https://{owner.lower()}.github.io/{name}"
+
+
+def write_index(posts):
+    rows = []
+    for p in reversed(posts):
+        l = p.get("links", {})
+        if l.get("pdf"):
+            rows.append(f'<li><a href="{l["pdf"]}">{p.get("title") or p["topic"]}</a> <small>({p["date"]})</small></li>')
+    html = ("<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
+            f"<title>{CFG['channel_name']} resources</title><body style='font-family:sans-serif;max-width:700px;margin:30px auto;padding:0 16px'>"
+            f"<h2>{CFG['channel_name']} — Resources</h2><ul>{''.join(rows)}</ul></body>")
+    (ROOT / "docs").mkdir(exist_ok=True)
+    (ROOT / "docs" / "index.html").write_text(html, encoding="utf-8")
+
+
+# ---------------- make ----------------
 def cmd_make():
     rng = random.Random()
     state = load_state()
@@ -65,63 +110,100 @@ def cmd_make():
     now = now_ist()
     slot = os.getenv("SLOT") or nearest_slot(CFG["slots_ist"], now, None)
 
-    niche = pick_arm(state, "niche", list(NICHES), rng)
-    template = pick_arm(state, "template", TEMPLATES, rng)
-    tone = NICHES[niche]["tone"]
-    if rng.random() < 0.25:  # thodi variety
-        tone = rng.choice(["serious", "energetic", "storytelling"])
-    recent = [p["topic"] for p in state["posts"][-30:]]
-    print(f"[plan] niche={niche} template={template} tone={tone} slot={slot}")
+    cat = pick_arm(state, "category", list(CATS), rng)
+    c = CATS[cat]
+    style = pick_arm(state, "style", c["styles"], rng)
+    tone = c["tone"]
+    part = state["series"].get(cat, 0) + 1
+    print(f"[plan] category={cat} style={style} part={part} slot={slot}")
 
-    script = make_script(niche, tone, recent, fetch_trends())
-    lines = [l["text"] for l in script["lines"]]
+    material = gather(cat, state, rng)
+    script = make_script(cat, part, material, tone)
+    scenes_in = script["scenes"] + [cta_scene(cat, part)]
+
+    lines, gaps, index = [], [], []
+    for si, s in enumerate(scenes_in):
+        for li, l in enumerate(s["lines"]):
+            lines.append(l["speech"])
+            gaps.append(0.16 if li < len(s["lines"]) - 1 else 0.38)
+            index.append((si, li))
 
     work = ROOT / "work"
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir()
-    mix, spans, total = make_audio(lines, tone, CFG, work)
+    mix, spans, total = make_audio(lines, gaps, tone, CFG, work)
 
-    scenes = []
-    for l, (s, e) in zip(script["lines"], spans):
-        scenes.append({"text": l["text"], "start": round(s, 3), "end": round(e, 3),
-                       "words": word_timings(l["text"], s, e), "emoji": l["emoji"],
-                       "emphasis": l["emphasis"], "stat": l["stat"]})
+    scenes = [{"type": s["type"], "chapter": s["chapter"] or "Resource", "title": s["title"], "lines": [], "data": s["data"],
+               "start": 0, "end": 0} for s in scenes_in]
+    for (si, li), (a, b) in zip(index, spans):
+        cap = scenes_in[si]["lines"][li]["caption"]
+        scenes[si]["lines"].append({"caption": cap, "start": round(a, 3), "end": round(b, 3), "words": word_timings(cap, a, b)})
+    for s in scenes:
+        s["start"], s["end"] = s["lines"][0]["start"], s["lines"][-1]["end"]
+    chapters = []
+    for s in scenes:
+        if s["chapter"] not in chapters:
+            chapters.append(s["chapter"])
 
-    theme_name = rng.choice(NICHE_THEMES[niche])
-    font = rng.choice(FONT_KEYS)
-    transition = rng.choice(TRANSITIONS)
-    props = {"channelName": CFG["channel_name"], "template": template, "theme": THEMES[theme_name],
-             "fontKey": font, "durationSec": round(total, 2), "scenes": scenes,
-             "seed": rng.randint(1, 10_000), "transition": transition}
+    theme_name = style
+    props = {"channelName": CFG["channel_name"], "series": {"name": c["series"], "part": part}, "style": style,
+             "theme": pick_theme(style, rng), "fontKey": rng.choice(FONT_KEYS), "durationSec": round(total, 2), "scenes": scenes,
+             "chapters": chapters, "seed": rng.randint(1, 10000), "transition": rng.choice(TRANSITIONS)}
 
     out = ROOT / "out"
     out.mkdir(exist_ok=True)
     video = out / "reel.mp4"
     render(props, mix, video)
-    print(f"[render] done: {video} ({total:.1f}s)")
+    print(f"[render] done: {video} ({total:.0f}s)")
+
+    primary = material.get("url") or ""
+    slug = f"{cat}-p{part}-{now.strftime('%Y%m%d')}-{rng.randint(100, 999)}"
+    pdf_local = (out / "resource.pdf") if dry else (ROOT / "docs" / "resources" / f"{slug}.pdf")
+    pdf_local.parent.mkdir(parents=True, exist_ok=True)
+    make_pdf(pdf_local, script["resource"], c["series"], part, CFG["channel_name"], primary or None)
     if dry:
-        print("[dry-run] post nahi kiya. Video artifact me milega.")
+        print("[dry-run] post nahi kiya. Video + PDF artifact me milenge.")
         return
 
-    caption = script["caption"].strip() + "\n\n" + " ".join(script["hashtags"] + CFG.get("extra_hashtags", []))
+    pdf_url = f"{pages_base()}/resources/{slug}.pdf"
+    record = {
+        "date": now.strftime("%Y-%m-%d"), "slot": slot, "category": cat, "style": style, "tone": tone, "font": props["fontKey"],
+        "topic": script["topic"], "title": script["resource"]["title"], "series_part": part, "keyword": c["keyword"],
+        "links": {"pdf": pdf_url, "primary": primary}, "duration_sec": round(total, 1), "media_id": None,
+        "posted_at": dt.datetime.now(dt.timezone.utc).isoformat(), "metrics": {}, "reward": None, "final": False}
+    write_index(state["posts"] + [record])
+    git_push(["docs"], f"resource: {slug} [skip ci]")  # DM se pehle PDF live ho jaye
+
+    caption = (script["caption"].strip() + f"\n\n👉 Comment '{c['keyword']}' — {c['link_label']} seedha DM me!\n\n"
+               + " ".join(script["hashtags"] + CFG.get("extra_hashtags", [])))[:2200]
     url, pid = social.upload_video(video)
-    media_id = social.publish_reel(url, caption)
+    record["media_id"] = social.publish_reel(url, caption)
     social.delete_video(pid)
+
     state = load_state()
-    state["posts"].append({
-        "date": now.strftime("%Y-%m-%d"), "slot": slot, "niche": niche, "template": template,
-        "tone": tone, "theme": theme_name, "font": font, "topic": script["topic"],
-        "media_id": media_id, "posted_at": dt.datetime.now(dt.timezone.utc).isoformat(),
-        "metrics": {}, "reward": None, "final": False})
+    state["posts"].append(record)
+    state["series"][cat] = part
+    state["used"] = (state.get("used", []) + [primary or script["topic"]])[-400:]
     save_state(state)
-    print("[done] Posted:", media_id)
+    print("[done] Posted:", record["media_id"])
+
+
+def cmd_inbox():
+    from .inbox import run_inbox
+    run_inbox()
+
+
+def cmd_refresh():
+    r = social.refresh_token()
+    Path("token.txt").write_text(r["access_token"])
+    print(f"[token] refreshed, valid ~{r.get('expires_in', 0) // 86400} days")
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["decide", "make"])
+    ap.add_argument("cmd", choices=["decide", "make", "inbox", "refresh-token"])
     a = ap.parse_args()
-    {"decide": cmd_decide, "make": cmd_make}[a.cmd]()
+    {"decide": cmd_decide, "make": cmd_make, "inbox": cmd_inbox, "refresh-token": cmd_refresh}[a.cmd]()
 
 
 if __name__ == "__main__":

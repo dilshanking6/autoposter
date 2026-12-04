@@ -21,6 +21,8 @@ def load_state():
         s = {}
     s.setdefault("posts", [])
     s.setdefault("plan", {})
+    s.setdefault("series", {})
+    s.setdefault("used", [])
     return s
 
 
@@ -29,9 +31,13 @@ def save_state(s):
     STATE_PATH.write_text(json.dumps(s, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
-def reward(m):
-    return (m.get("views", 0) + 10 * (m.get("saved", 0) + m.get("shares", 0))
+def reward(m, duration=None):
+    base = (m.get("views", 0) + 10 * (m.get("saved", 0) + m.get("shares", 0))
             + 5 * m.get("comments", 0) + 2 * m.get("likes", 0))
+    w = m.get("ig_reels_avg_watch_time")  # ms; lambi video me retention sabse zaroori
+    if w and duration:
+        base *= 0.5 + min(1.0, (w / 1000.0) / duration)
+    return base
 
 
 def pick_arm(state, dim, options, rng, min_tries=2, eps=0.2):
@@ -105,6 +111,25 @@ def refresh_metrics(state, get_insights):
             continue
         if m:
             p["metrics"] = m
-            p["reward"] = reward(m)
+            p["reward"] = reward(m, p.get("duration_sec"))
         if age_h >= 72:
             p["final"] = True
+
+
+INBOX_PATH = ROOT / "data" / "inbox.json"
+
+
+def load_inbox():
+    if INBOX_PATH.exists():
+        d = json.loads(INBOX_PATH.read_text(encoding="utf-8"))
+    else:
+        d = {}
+    d.setdefault("handled_comments", [])
+    d.setdefault("handled_msgs", [])
+    return d
+
+
+def save_inbox(d):
+    d["handled_comments"] = d["handled_comments"][-3000:]
+    d["handled_msgs"] = d["handled_msgs"][-3000:]
+    INBOX_PATH.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")

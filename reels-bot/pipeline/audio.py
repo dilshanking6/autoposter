@@ -32,15 +32,18 @@ def _write(path, arr):
 
 
 async def _tts_all(lines, voice, rate, pitch, workdir):
+    sem = asyncio.Semaphore(5)
+
     async def one(i, text):
         mp3 = workdir / f"line{i}.mp3"
-        for k in range(4):
-            try:
-                await edge_tts.Communicate(text, voice, rate=rate, pitch=pitch).save(str(mp3))
-                if mp3.stat().st_size > 1000:
-                    return mp3
-            except Exception:
-                await asyncio.sleep(2 + 2 * k)
+        async with sem:
+            for k in range(5):
+                try:
+                    await edge_tts.Communicate(text, voice, rate=rate, pitch=pitch).save(str(mp3))
+                    if mp3.stat().st_size > 1000:
+                        return mp3
+                except Exception:
+                    await asyncio.sleep(2 + 2 * k)
         raise RuntimeError(f"TTS fail: line {i}")
 
     return await asyncio.gather(*[one(i, t) for i, t in enumerate(lines)])
@@ -70,10 +73,10 @@ def _words(text, start, end):
     return out
 
 
-def build_voice(lines, tone, cfg, workdir):
+def build_voice(lines, gaps, tone, cfg, workdir):
     base_rate, pitch = TONES[tone]
-    lead, gap = 0.3, 0.16
-    for bump in (0, 6, 12, 18, 24):
+    lead = 0.3
+    for bump in (0, 8, 16):
         rate = f"{base_rate + bump:+d}%"
         mp3s = asyncio.run(_tts_all(lines, cfg["voice"], rate, f"{pitch:+d}Hz", workdir))
         clips = []
@@ -82,17 +85,17 @@ def build_voice(lines, tone, cfg, workdir):
             _ff(["-i", str(mp3), "-ar", str(SR), "-ac", "1", "-c:a", "pcm_s16le", str(wav)])
             clips.append(_trim(_read(wav)))
         cursor, spans = lead, []
-        for c in clips:
+        for c, g in zip(clips, gaps):
             d = len(c) / SR
             spans.append((cursor, cursor + d))
-            cursor += d + gap
-        total = cursor - gap + 0.8
-        if total <= cfg["max_sec"] or bump == 24:
+            cursor += d + g
+        total = cursor - gaps[-1] + 0.9
+        print(f"[tts] rate {rate}: {total:.1f}s")
+        if total <= cfg["max_sec"]:
             break
-    total = max(total, cfg["min_sec"])
     buf = np.zeros(int(total * SR) + SR, dtype=np.float32)
-    for c, (s, _) in zip(clips, spans):
-        i = int(s * SR)
+    for c, (s0, _) in zip(clips, spans):
+        i = int(s0 * SR)
         buf[i:i + len(c)] += c
     buf = buf[:int(total * SR)]
     raw = workdir / "voice_raw.wav"
@@ -103,8 +106,7 @@ def build_voice(lines, tone, cfg, workdir):
          "highpass=f=80,afftdn=nr=10:nf=-45,lowpass=f=11000,"
          "acompressor=threshold=-18dB:ratio=3:attack=10:release=120,"
          "loudnorm=I=-16:TP=-1.5:LRA=9", "-ar", str(SR), "-ac", "1", str(voice)])
-    timings = [(s, e) for s, e in spans]
-    return voice, timings, total
+    return voice, spans, total
 
 
 def _hz(m):
@@ -167,8 +169,8 @@ def synth_music(dur, tone, path):
     _write(path, out * 0.9)
 
 
-def make_audio(lines, tone, cfg, workdir):
-    voice, spans, total = build_voice(lines, tone, cfg, workdir)
+def make_audio(lines, gaps, tone, cfg, workdir):
+    voice, spans, total = build_voice(lines, gaps, tone, cfg, workdir)
     music = workdir / "music.wav"
     synth_music(total, tone, music)
     mix = workdir / "mix.wav"
