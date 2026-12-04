@@ -1,0 +1,33 @@
+name: Refresh Instagram token
+
+on:
+  schedule:
+    - cron: "0 3 1,16 * *"   # mahine me 2 baar (token 60 din chalta hai)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install requests cloudinary numpy edge-tts reportlab
+      - name: Refresh
+        run: python -m pipeline.run refresh-token
+      - name: Update secret (GH_PAT chahiye)
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then echo "GH_PAT secret nahi hai: token khud 50-55 din me dashboard se dobara generate karna hoga."; exit 0; fi
+          TOKEN=$(cat token.txt)
+          echo "::add-mask::$TOKEN"
+          gh secret set IG_ACCESS_TOKEN --body "$TOKEN" --repo "$GITHUB_REPOSITORY"
+          rm -f token.txt
