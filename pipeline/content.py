@@ -112,7 +112,8 @@ def _clean_data(t, d, scene):
 
 def normalize(d, cat, material):
     scenes = d.get("scenes")
-    assert isinstance(scenes, list) and 12 <= len(scenes) <= 22, "scenes 12-22 chahiye"
+    n = len(scenes) if isinstance(scenes, list) else 0
+    assert 12 <= n <= 22, f"abhi {n} scenes aaye; 14 se 18 scenes chahiye (har scene me 1-3 lines)"
     out, words, last_chapter = [], 0, "Intro"
     for i, s in enumerate(scenes):
         assert isinstance(s, dict), "scene dict nahi"
@@ -134,7 +135,7 @@ def normalize(d, cat, material):
         ch = _s(s.get("chapter"), 12) or last_chapter
         last_chapter = ch
         out.append({"type": t, "chapter": ch, "title": _s(s.get("title"), 60), "lines": lines, "data": data})
-    assert 190 <= words <= 400, f"speech words {words} range (190-400) se bahar"
+    assert 190 <= words <= 400, f"abhi {words} Hindi shabd aaye; total 250-320 shabd chahiye"
     assert sum(1 for s in out if s["type"] == "recap") >= 1, "recap scene chahiye"
     assert len({s["chapter"] for s in out}) <= 6, "chapters 6 se zyada"
     r = d.get("resource") or {}
