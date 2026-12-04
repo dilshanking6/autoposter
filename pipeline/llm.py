@@ -1,4 +1,4 @@
-"""Multi-provider LLM with automatic switching: Groq -> Gemini -> OpenRouter (jo keys available ho)."""
+"""Multi-provider LLM with automatic switching: Groq -> Gemini -> OpenRouter."""
 import json
 import os
 import random
@@ -25,7 +25,8 @@ def _openai_compat(url, key, model, system, prompt, json_mode=True):
     if json_mode:
         body["response_format"] = {"type": "json_object"}
     r = requests.post(url, json=body, headers={"Authorization": f"Bearer {key}"}, timeout=90)
-    r.raise_for_status()
+    if not r.ok:
+        raise RuntimeError(f"{r.status_code} ({model}): {r.text[:200]}")
     return r.json()["choices"][0]["message"]["content"]
 
 
@@ -38,7 +39,8 @@ def _gemini(system, prompt):
         "generationConfig": {"temperature": 0.9, "responseMimeType": "application/json"},
     }
     r = requests.post(url, json=body, params={"key": os.environ["GEMINI_API_KEY"]}, timeout=90)
-    r.raise_for_status()
+    if not r.ok:
+        raise RuntimeError(f"{r.status_code} ({model}): {r.text[:200]}")
     return r.json()["candidates"][0]["content"]["parts"][0]["text"]
 
 
@@ -71,7 +73,7 @@ def ask_json(system, prompt, validate=None):
                     validate(data)
                 print(f"[llm] {name} OK")
                 return data
-            except Exception as ex:  # switch to retry/next provider
+            except Exception as ex:
                 errors.append(f"{name}#{attempt}: {ex}")
                 print(f"[llm] {name} fail: {ex}")
                 time.sleep(2)
