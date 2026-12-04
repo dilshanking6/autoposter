@@ -1,9 +1,7 @@
-"""Multi-provider LLM with automatic switching: Gemini -> OpenRouter -> Groq."""
 import json
 import os
 import re
 import time
-
 import requests
 
 
@@ -19,7 +17,10 @@ def _openai_compat(url, key, model, system, prompt, json_mode=True):
     body = {
         "model": model,
         "temperature": 0.9,
-        "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}],
+        "messages": [
+            {"role": "system", "content": system},
+            {"role": "user", "content": prompt},
+        ],
     }
     if json_mode:
         body["response_format"] = {"type": "json_object"}
@@ -31,7 +32,8 @@ def _openai_compat(url, key, model, system, prompt, json_mode=True):
 
 def _gemini(system, prompt):
     model = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
-    url = f"https://googleapis.com{model}:generateContent"
+    base = "https://googleapis.com"
+    url = base + "/v1beta/models/" + model + ":generateContent"
     body = {
         "systemInstruction": {"parts": [{"text": system}]},
         "contents": [{"parts": [{"text": prompt}]}],
@@ -48,12 +50,14 @@ def _providers():
     if os.getenv("GEMINI_API_KEY"):
         p.append(("gemini", _gemini))
     if os.getenv("OPENROUTER_API_KEY"):
+        or_url = "https://openrouter.ai" + "/api/v1/chat/completions"
         p.append(("openrouter", lambda s, u: _openai_compat(
-            "https://openrouter.ai", os.environ["OPENROUTER_API_KEY"],
+            or_url, os.environ["OPENROUTER_API_KEY"],
             os.getenv("OPENROUTER_MODEL", "openrouter/free"), s, u, json_mode=False)))
     if os.getenv("GROQ_API_KEY"):
+        gq_url = "https://groq.com" + "/openai/v1/chat/completions"
         p.append(("groq", lambda s, u: _openai_compat(
-            "https://groq.com", os.environ["GROQ_API_KEY"],
+            gq_url, os.environ["GROQ_API_KEY"],
             os.getenv("GROQ_MODEL", "llama-3.1-8b-instant"), s, u)))
     return p
 
@@ -61,7 +65,7 @@ def _providers():
 def ask_json(system, prompt, validate=None):
     providers = _providers()
     if not providers:
-        raise RuntimeError("Koi LLM API key nahi mili (GEMINI_API_KEY / OPENROUTER_API_KEY / GROQ_API_KEY)")
+        raise RuntimeError("Koi LLM API key nahi mili")
     errors = []
     for name, fn in providers:
         for attempt in range(2):
