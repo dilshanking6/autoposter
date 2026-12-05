@@ -67,7 +67,15 @@ def cmd_decide():
 # ---------------- render ----------------
 def render(props, audio_path, out_path):
     rem = ROOT / "remotion"
-    shutil.copy(audio_path, rem / "public" / "audio.wav")
+    public_dir = rem / "public"
+    public_dir.mkdir(parents=True, exist_ok=True)
+    shutil.copy(audio_path, public_dir / "audio.wav")
+    # Remotion staticFile("logo.png") resolves from remotion/public, not repo root.
+    logo_src = ROOT / "logo.png"
+    if logo_src.exists():
+        shutil.copy2(logo_src, public_dir / "logo.png")
+    else:
+        raise FileNotFoundError(f"Required channel logo is missing: {logo_src}")
     (rem / "props.json").write_text(json.dumps(props, ensure_ascii=False), encoding="utf-8")
     scale = CFG.get("render_scale", 0.6666666666666666)
     cmd = ["npx", "remotion", "render", "src/index.ts", "Reel", str(out_path), f"--props={rem / 'props.json'}",
