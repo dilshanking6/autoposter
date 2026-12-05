@@ -1,5 +1,5 @@
 {
-  "channel_name": "@GyaanReels",
+  "channel_name": "@the._unfiltered_mind",
   "voice": "hi-IN-MadhurNeural",
   "posts_per_day": 2,
   "slots_ist": [
@@ -23,5 +23,6 @@
   "max_comment_replies_per_run": 10,
   "tts_engine": "gemini",
   "tts_chunks": 4,
-  "gemini_voice": "auto"
+  "gemini_voice": "Charon",
+  "strict_voice": true
 }

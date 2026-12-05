@@ -31,5 +31,5 @@ export type ReelProps = {
   scenes: Scene[];
   chapters: string[];
   seed: number;
-  transition: "slide" | "zoom" | "fade";
+  transition: "slide" | "zoom" | "fade" | "scroll";
 };

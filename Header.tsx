@@ -10,8 +10,8 @@ export const Header: React.FC<{props: ReelProps; scene: Scene}> = ({props, scene
     <div style={{position: "absolute", top: 70, left: 50, right: 50}}>
       <div style={{display: "flex", alignItems: "center", justifyContent: "space-between"}}>
         <div style={{display: "flex", alignItems: "center", gap: 18}}>
-          <Img src={staticFile("logo.svg")} style={{width: 96, height: 96, borderRadius: 48, border: `4px solid ${theme.accent}`}} />
-          <div style={{fontSize: 46, fontWeight: 800, color: theme.ink}}>{channelName}</div>
+          <Img src={staticFile("logo.png")} style={{width: 96, height: 96, borderRadius: 48, objectFit: "cover", border: `4px solid ${theme.accent}`}} />
+          <div style={{fontSize: channelName.length > 16 ? 33 : 46, fontWeight: 800, color: theme.ink}}>{channelName}</div>
         </div>
         <div style={{textAlign: "right"}}>
           <div style={{fontSize: 34, fontWeight: 800, color: theme.ink}}>{series.name}</div>

@@ -1,24 +1,21 @@
-# Auto Reels Bot v2 (free, GitHub Actions)
+# the._unfiltered_mind — Auto Reels Bot v4
 
-Long (90-130s) Hinglish explainer reels: hook -> series intro -> deep chapters -> recap -> CTA.
-Topics: exam formulas, business, inventions, apps, GitHub repos, web dev, AI agents, AI launches.
-Instagram insights se bot seekhta hai kaunsi category/style/time best hai.
-Comment "PDF"/"LINK" => official Private Reply se DM me PDF/link. Comments aur DMs ka auto-reply bhi.
+Long Hinglish explainer reels: ek hi Gemini voice (Charon) + emotion, photos, stickers, SFX + catchy BGM, zoom/scroll motion.
+Comment "PDF"/"LINK" => DM me resource. Instagram data se bot khud seekhta hai.
 
-## File map (kaunsi file kahan)
-config.json                      <- channel_name badlo (root folder)
-remotion/public/logo.svg         <- apna logo (same naam se replace)
-.github/workflows/daily-reel.yml <- video banana + post
-.github/workflows/inbox.yml      <- har 15 min comment/DM
-.github/workflows/refresh-token.yml <- token auto-refresh
-pipeline/*.py                    <- poora engine (edit zaroorat nahi)
-remotion/src/**                  <- video design (scenes)
-data/state.json, data/inbox.json <- bot ki memory (khud update hoti hai)
-docs/                            <- PDFs (GitHub Pages isi se serve hota hai)
+## Folder map
+config.json                          channel_name, voice, slots
+remotion/public/logo.png             channel logo (header me)
+pipeline/                            engine
+remotion/src/                        video design
+assets/library/                      images/materials/search-cache (git me save, dobara use hota hai)
+data/                                state, playbook, topics, sources, errors (bot khud update karta hai)
+tests/smoke_test.py                  offline test (auto-fix patch isi se verify hota hai)
+.github/workflows/                   daily-reel, inbox, refresh-token, improve
 
-## Secrets (Settings > Secrets and variables > Actions)
-Zaroori: IG_ACCESS_TOKEN, CLOUDINARY_URL, GROQ_API_KEY ya GEMINI_API_KEY (dono best)
-Optional: OPENROUTER_API_KEY, GH_PAT (token auto-refresh), IG_USER_ID (nahi daloge to auto mil jata hai)
+## Secrets
+IG_ACCESS_TOKEN, CLOUDINARY_URL, GEMINI_API_KEY (voice + script), GROQ_API_KEY, optional OPENROUTER_API_KEY, PEXELS_API_KEY, GH_PAT
 
-## Pages: Settings > Pages > Deploy from a branch > main > /docs
-## Test: Actions > Daily Reel > Run workflow > dry_run = true
+## One-time repo settings
+Settings > Pages > main /docs
+Settings > Actions > General > "Allow GitHub Actions to create and approve pull requests" (auto-fix PR ke liye)

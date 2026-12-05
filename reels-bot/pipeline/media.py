@@ -7,6 +7,8 @@ from pathlib import Path
 import requests
 from PIL import Image
 
+from . import library
+
 UA = {"User-Agent": "reels-bot/3.0 (educational reels; github actions)"}
 BAD = re.compile(r"logo|icon|flag|signature|coat of arms|\bmap\b|diagram|chart|stamp|screenshot|book cover|poster|\.pdf|svg|banner|wordmark")
 
@@ -76,7 +78,10 @@ def pexels(query, dest):
     return None
 
 
-def fetch_for_query(query, dest):
+def fetch_for_query(query, dest, category=None):
+    hit = library.find_image(query, dest)
+    if hit is not None:
+        return hit or {"source": "library"}
     short = " ".join(query.split()[:2])
     for fn, q in ((commons, query), (pexels, query), (commons, short), (pexels, short)):
         if fn is pexels and not os.getenv("PEXELS_API_KEY"):
@@ -84,13 +89,14 @@ def fetch_for_query(query, dest):
         try:
             c = fn(q, dest)
             if c:
+                library.add_image(query, dest, c, category)
                 return c
         except Exception as ex:
             print(f"[media] {fn.__name__}('{q}') fail: {str(ex)[:100]}")
     return None
 
 
-def attach_images(scenes, material, folder: Path):
+def attach_images(scenes, material, folder: Path, category=None):
     """Har scene ke liye image dhundo; scene['image']='img/sN.jpg' set karta hai. Credits list return."""
     import shutil
     shutil.rmtree(folder, ignore_errors=True)
@@ -100,15 +106,21 @@ def attach_images(scenes, material, folder: Path):
         dest = folder / f"s{i}.jpg"
         got = None
         try:
+            url = None
             if s["type"] == "repo" and material.get("repo"):
                 r = material["repo"]
-                got = from_url(f"https://opengraph.githubassets.com/1/{r['owner']}/{r['name']}", dest)
+                url = f"https://opengraph.githubassets.com/1/{r['owner']}/{r['name']}"
             elif i == 0 and material.get("og_image"):
-                got = from_url(material["og_image"], dest)
+                url = material["og_image"]
+            if url:
+                got = library.find_image("url:" + url, dest)
+                if got is None:
+                    got = from_url(url, dest)
+                    library.add_image("url:" + url, dest, got, category)
         except Exception as ex:
             print("[media] og/card fail:", str(ex)[:100])
         if not got and s.get("image_query") and n < 14:
-            got = fetch_for_query(s["image_query"], dest)
+            got = fetch_for_query(s["image_query"], dest, category)
         if got:
             s["image"] = f"img/s{i}.jpg"
             n += 1

@@ -7,6 +7,7 @@ import {Header} from "./components/Header";
 import {Captions} from "./components/Captions";
 import {ImageBackdrop} from "./components/ImageBackdrop";
 import {Stickers} from "./components/Stickers";
+import {Ticker} from "./components/Ticker";
 import {SCENES} from "./components/Scenes";
 import {sceneIndexAt} from "./utils";
 
@@ -35,12 +36,21 @@ export const Reel: React.FC<ReelProps> = (props) => {
   const Comp = SCENES[sc.type] ?? SCENES.title;
   const dark = props.theme.mode === "dark";
 
-  // scene entrance (transition style random per video) + halka camera push
+  // scene entrance (random style: slide/zoom/fade/scroll) + camera zoom in/out + har line par punch-zoom
   const p = Math.min(1, Math.max(0, spring({frame: Math.round(local * fps), fps, config: {damping: 16, stiffness: 140}})));
   let move = "";
   if (props.transition === "slide") move = `translateX(${(1 - p) * 260}px) `;
   if (props.transition === "zoom") move = `scale(${0.88 + 0.12 * p}) `;
-  const cam = 1 + 0.03 * Math.min(1, local / Math.max(1, dur));
+  if (props.transition === "scroll") move = `translateY(${(1 - p) * 520}px) `;
+  const prog = Math.min(1, local / Math.max(1, dur));
+  const base = si % 2 === 0 ? 1.07 - 0.07 * prog : 1 + 0.07 * prog; // alternate zoom-out / zoom-in
+  let lineStart = 0;
+  props.scenes.forEach((s) => s.lines.forEach((l) => {
+    if (t >= l.start) lineStart = l.start;
+  }));
+  const punch = 0.045 * Math.exp(-(t - lineStart) * 7) * Math.min(1, (t - lineStart) * 40 + 0.2);
+  const cam = base + punch;
+  const tickerWords = props.scenes.flatMap((s) => s.chips ?? []).slice(0, 8);
 
   return (
     <AbsoluteFill style={{fontFamily: font, color: props.theme.ink, textShadow: dark ? "0 3px 14px rgba(0,0,0,0.75)" : "none"}}>
@@ -50,6 +60,7 @@ export const Reel: React.FC<ReelProps> = (props) => {
         <Comp key={si} scene={sc} theme={props.theme} t={local} dur={dur} series={props.series} />
       </AbsoluteFill>
       <Stickers key={"s" + si} items={sc.stickers ?? []} chips={sc.chips ?? []} t={local} dur={dur} theme={props.theme} />
+      <Ticker words={tickerWords} t={t} theme={props.theme} />
       <Header props={props} scene={sc} />
       <Captions scenes={props.scenes} theme={props.theme} style={props.style} />
       <Audio src={staticFile("audio.wav")} />

@@ -41,7 +41,7 @@ def git_push(paths, msg):
 
 # ---------------- decide ----------------
 def cmd_decide():
-    print("== reels-bot v3 (Gemini voice + photos + stickers) ==")
+    print("== reels-bot v4 (one voice + SFX/music + library + self-improve) ==")
     rng = random.Random()
     state = load_state()
     if os.getenv("IG_ACCESS_TOKEN"):
@@ -120,7 +120,8 @@ def cmd_make():
     print(f"[plan] category={cat} style={style} part={part} slot={slot}")
 
     material = gather(cat, state, rng)
-    script = make_script(cat, part, material, tone)
+    recent = [p["topic"] for p in state["posts"][-30:]]
+    script = make_script(cat, part, material, tone, recent)
     scenes_in = script["scenes"] + [cta_scene(cat, part)]
 
     # defaults: stickers / emotion
@@ -130,7 +131,7 @@ def cmd_make():
         s["emotion"] = s.get("emotion") or EMOTION_DEFAULT[tone]
 
     # topic ke hisaab se photos
-    credits = attach_images(scenes_in, material, ROOT / "remotion" / "public" / "img")
+    credits = attach_images(scenes_in, material, ROOT / "remotion" / "public" / "img", cat)
 
     lines, gaps, index, meta = [], [], [], []
     for si, s in enumerate(scenes_in):
@@ -145,7 +146,27 @@ def cmd_make():
     work = ROOT / "work"
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir()
-    mix, spans, total = make_audio(lines, gaps, tone, CFG, work, meta)
+    def sfx_events(sp, tot):
+        """Remotion ke same timing formulas: scene whoosh, sticker pop, chip click, hook boom, stat ding."""
+        starts = [sp[m["idx"][0]][0] for m in meta]
+        ev = []
+        for si, sc in enumerate(scenes_in):
+            st = 0.0 if si == 0 else starts[si]
+            nxt = starts[si + 1] if si + 1 < len(starts) else tot
+            d = nxt - st
+            if si == 0:
+                ev.append((0.25, "boom"))
+            else:
+                ev.append((max(0, st - 0.05), "whoosh"))
+            for i, _ in enumerate(sc.get("stickers", [])[:4]):
+                ev.append((st + min(0.35 + i * 0.85, d * 0.55), "pop"))
+            for i, _ in enumerate(sc.get("chips", [])[:3]):
+                ev.append((st + min(0.9 + i * 1.1, d * 0.7), "click"))
+            if sc["type"] in ("stat", "bars", "recap"):
+                ev.append((st + 0.45, "ding"))
+        return ev
+
+    mix, spans, total = make_audio(lines, gaps, tone, CFG, work, meta, sfx_events)
 
     scenes = [{"type": s["type"], "chapter": s["chapter"] or "Resource", "title": s["title"], "lines": [], "data": s["data"],
                "image": s.get("image"), "stickers": s["stickers"], "chips": s.get("chips", []),
@@ -219,7 +240,12 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("cmd", choices=["decide", "make", "inbox", "refresh-token"])
     a = ap.parse_args()
-    {"decide": cmd_decide, "make": cmd_make, "inbox": cmd_inbox, "refresh-token": cmd_refresh}[a.cmd]()
+    try:
+        {"decide": cmd_decide, "make": cmd_make, "inbox": cmd_inbox, "refresh-token": cmd_refresh}[a.cmd]()
+    except Exception as ex:
+        from .health import record
+        record(a.cmd, ex)
+        raise
 
 
 if __name__ == "__main__":

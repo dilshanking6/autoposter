@@ -50,29 +50,8 @@ def _models():
 
 
 def pick_voices(tone, cfg):
-    """List of voice ids to try (best first)."""
-    pref = os.getenv("GEMINI_VOICE") or cfg.get("gemini_voice", "auto")
-    if pref and pref != "auto":
-        return [pref, PREBUILT_MALE[tone]]
-    out = []
-    try:
-        r = requests.get(f"{BASE}/voices", headers=_hdr(), timeout=30,
-                         params=[("language_code", "hi-IN"), ("gender", "male"), ("type", "prebuilt"), ("page_size", 40)])
-        r.raise_for_status()
-        voices = r.json().get("voices", [])
-        kw = {"serious": r"narrat|deep|authorit|calm|news|serious", "energetic": r"energ|upbeat|enthus|lively|young|conversation",
-              "storytelling": r"story|narrat|warm|audiobook|friendly"}[tone]
-
-        def sc(v):
-            txt = " ".join(str(v.get(k, "")) for k in ("description", "persona", "displayName", "display_name", "contexts")).lower()
-            return len(re.findall(kw, txt))
-
-        voices.sort(key=sc, reverse=True)
-        out = [v.get("id") or v.get("name") for v in voices[:2] if (v.get("id") or v.get("name"))]
-        print("[tts] hi-IN voices:", out)
-    except Exception as ex:
-        print("[tts] voice list skip:", str(ex)[:120])
-    return out + [PREBUILT_MALE[tone]]
+    """HAMESHA ek hi voice (config 'gemini_voice'). Tone ke hisaab se sirf emotion/style badalta hai, voice nahi."""
+    return [os.getenv("GEMINI_VOICE") or cfg.get("gemini_voice") or "Charon"]
 
 
 def _to_pcm(data, mime):

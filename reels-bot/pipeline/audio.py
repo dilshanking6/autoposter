@@ -114,59 +114,136 @@ def _hz(m):
 
 
 PROGS = {
-    "serious": [(57, 60, 64), (53, 57, 60), (48, 52, 55), (55, 59, 62)],
-    "storytelling": [(48, 52, 55), (55, 59, 62), (57, 60, 64), (53, 57, 60)],
-    "energetic": [(52, 55, 59), (48, 52, 55), (55, 59, 62), (50, 54, 57)],
+    "serious": [(57, 60, 64), (53, 57, 60), (48, 52, 55), (55, 59, 62)],      # Am F C G
+    "storytelling": [(48, 52, 55), (55, 59, 62), (57, 60, 64), (53, 57, 60)],  # C G Am F
+    "energetic": [(52, 55, 59), (48, 52, 55), (55, 59, 62), (50, 54, 57)],    # Em C G D
 }
+BPM = {"serious": 84, "storytelling": 96, "energetic": 112}
 
 
-def synth_music(dur, tone, path):
-    """Soft pad (+ light kick/pluck for energetic). Pure sine waves => no hiss, no copyright."""
+def _add(buf, start_s, sig, gain=1.0):
+    i = int(start_s * SR)
+    if i < 0 or i >= len(buf):
+        return
+    n = min(len(sig), len(buf) - i)
+    buf[i:i + n] += sig[:n] * gain
+
+
+def _env(n, decay):
+    return np.exp(-np.arange(n) / SR * decay)
+
+
+def _hp(x):  # simple high-pass (difference)
+    y = np.empty_like(x)
+    y[0] = 0
+    y[1:] = x[1:] - x[:-1]
+    return y
+
+
+def _lp(x, k):  # moving-average low-pass
+    return np.convolve(x, np.ones(k) / k, mode="same")
+
+
+def synth_music(dur, tone, path, seed=7):
+    """Catchy beat: kick + clap + soft hat + bass + pad + pluck arp. Sab sine/short noise => copyright-free, voice ke niche duck hota hai."""
+    rng = np.random.default_rng(seed)
     n = int(dur * SR)
-    out = np.zeros(n + int(7 * SR))
-    prog, seg, ov = PROGS[tone], 4.0, 1.0
-    k = 0
+    out = np.zeros(n + 6 * SR)
+    prog, bpm = PROGS[tone], BPM[tone]
+    beat = 60.0 / bpm
+    bar = beat * 4
+    # pad (soft)
+    k, seg = 0, bar
     while k * seg < dur:
         chord = prog[k % len(prog)]
-        m = int((seg + ov) * SR)
+        m = int((seg + 0.6) * SR)
         tt = np.arange(m) / SR
-        env = np.minimum(1, tt / 1.0) * np.minimum(1, (seg + ov - tt) / 1.0)
-        sig = np.zeros(m)
-        for note in chord:
-            f = _hz(note)
-            sig += np.sin(2 * np.pi * f * tt) + 0.35 * np.sin(2 * np.pi * 2 * f * tt) \
-                + 0.6 * np.sin(2 * np.pi * f * 1.004 * tt)
-        sig += 1.2 * np.sin(2 * np.pi * _hz(chord[0] - 12) * tt)
-        s0 = int(k * seg * SR)
-        out[s0:s0 + m] += sig * env
+        env = np.minimum(1, tt / 0.5) * np.minimum(1, (seg + 0.6 - tt) / 0.6)
+        sig = sum(np.sin(2 * np.pi * _hz(nt) * tt) + 0.5 * np.sin(2 * np.pi * _hz(nt) * 1.003 * tt) for nt in chord)
+        _add(out, k * seg, sig * env, 0.10)
         k += 1
+    t = 0.0
+    step = 0  # 16th-note steps
+    sixt = beat / 4
+    while t < dur:
+        bar_i = int(t // bar) % len(prog)
+        chord = prog[bar_i]
+        s16 = step % 16
+        # kick: beats 1,3 (serious/story) / every beat (energetic)
+        if (s16 % 8 == 0) or (tone == "energetic" and s16 % 4 == 0):
+            L = int(0.28 * SR)
+            tk = np.arange(L) / SR
+            freq = 48 + 90 * np.exp(-tk * 28)
+            ph = 2 * np.pi * np.cumsum(freq) / SR
+            _add(out, t, np.sin(ph) * np.exp(-tk * 11), 0.55)
+        # clap on 2 and 4
+        if s16 in (4, 12):
+            L = int(0.16 * SR)
+            _add(out, t, _hp(rng.standard_normal(L)) * _env(L, 22), 0.07)
+        # soft hat on off-8ths
+        if s16 % 4 == 2:
+            L = int(0.05 * SR)
+            _add(out, t, _hp(rng.standard_normal(L)) * _env(L, 80), 0.035)
+        # bass: root on 1 and the "and" of 3
+        if s16 in (0, 10):
+            L = int(0.45 * SR)
+            tb = np.arange(L) / SR
+            _add(out, t, np.sin(2 * np.pi * _hz(chord[0] - 24) * tb) * _env(L, 5) * 1.0, 0.30)
+        # pluck arp (16ths pattern on chord tones)
+        if tone != "serious" or s16 % 2 == 0:
+            if s16 % 2 == 0 or tone == "energetic":
+                nt = chord[[0, 1, 2, 1][(s16 // 2) % 4]] + 12
+                L = int(0.35 * SR)
+                tp = np.arange(L) / SR
+                sig = np.sin(2 * np.pi * _hz(nt) * tp) + 0.3 * np.sin(2 * np.pi * _hz(nt) * 2 * tp)
+                _add(out, t, sig * _env(L, 9), 0.055)
+        t += sixt
+        step += 1
     out = out[:n]
-    t = np.arange(n) / SR
-    out *= 0.9 + 0.1 * np.sin(2 * np.pi * 0.15 * t)
-    out = out / (np.max(np.abs(out)) + 1e-9) * 0.4
-    if tone == "energetic":
-        beat = 60.0 / 104
-        bt = 0.0
-        step = 0
-        while bt < dur:
-            L = int(0.3 * SR)
-            i = int(bt * SR)
-            if i + L < n:
-                tk = np.arange(L) / SR
-                out[i:i + L] += np.sin(2 * np.pi * 60 * tk) * np.exp(-tk * 14) * 0.35
-            if step % 2 == 1:
-                chord = prog[int(bt // seg) % len(prog)]
-                f = _hz(chord[(step // 2) % 3] + 12)
-                L2 = int(0.4 * SR)
-                if i + L2 < n:
-                    tk = np.arange(L2) / SR
-                    out[i:i + L2] += np.sin(2 * np.pi * f * tk) * np.exp(-tk * 7) * 0.08
-            bt += beat / 2
-            step += 1
-    fi, fo = int(1.5 * SR), int(2.0 * SR)
+    out = out / (np.max(np.abs(out)) + 1e-9) * 0.5
+    fi, fo = int(1.2 * SR), int(2.0 * SR)
     out[:fi] *= np.linspace(0, 1, fi)
     out[-fo:] *= np.linspace(1, 0, fo)
-    _write(path, out * 0.9)
+    _write(path, out)
+
+
+def _sfx(kind):
+    rng = np.random.default_rng(3)
+    if kind == "whoosh":
+        L = int(0.42 * SR)
+        x = rng.standard_normal(L)
+        env = np.sin(np.linspace(0, np.pi, L)) ** 2
+        return _lp(_hp(x) * env, 14) * 0.9
+    if kind == "pop":
+        L = int(0.12 * SR)
+        tt = np.arange(L) / SR
+        f = 260 + 700 * np.exp(-tt * 45)
+        return np.sin(2 * np.pi * np.cumsum(f) / SR) * _env(L, 38) * 0.8
+    if kind == "click":
+        L = int(0.05 * SR)
+        tt = np.arange(L) / SR
+        return (np.sin(2 * np.pi * 1900 * tt) * _env(L, 110) + 0.4 * _hp(rng.standard_normal(L)) * _env(L, 220)) * 0.7
+    if kind == "boom":
+        L = int(0.9 * SR)
+        tt = np.arange(L) / SR
+        f = 40 + 110 * np.exp(-tt * 9)
+        return np.sin(2 * np.pi * np.cumsum(f) / SR) * _env(L, 4.5) * 1.0
+    if kind == "ding":
+        L = int(0.7 * SR)
+        tt = np.arange(L) / SR
+        return (np.sin(2 * np.pi * 1318 * tt) + 0.6 * np.sin(2 * np.pi * 1976 * tt)) * _env(L, 6) * 0.5
+    raise ValueError(kind)
+
+
+def synth_sfx(dur, events, path):
+    """events: [(time_sec, kind)] -> sfx track."""
+    buf = np.zeros(int(dur * SR) + SR)
+    cache = {}
+    for ts, kind in events:
+        if kind not in cache:
+            cache[kind] = _sfx(kind)
+        _add(buf, ts, cache[kind], 0.5)
+    _write(path, buf[:int(dur * SR)] / max(1.0, float(np.max(np.abs(buf))) / 0.9))
 
 
 def _process(raw, workdir, light):
@@ -180,7 +257,7 @@ def _process(raw, workdir, light):
     return voice
 
 
-def make_audio(lines, gaps, tone, cfg, workdir, scenes_meta=None):
+def make_audio(lines, gaps, tone, cfg, workdir, scenes_meta=None, sfx_events=None):
     import os
     voice = spans = total = None
     if scenes_meta and os.getenv("GEMINI_API_KEY") and cfg.get("tts_engine", "gemini") == "gemini":
@@ -190,18 +267,24 @@ def make_audio(lines, gaps, tone, cfg, workdir, scenes_meta=None):
             voice = _process(raw, workdir, light=True)
             print("[tts] Gemini voice use hui")
         except Exception as ex:
+            if cfg.get("strict_voice", True):
+                raise RuntimeError("Gemini voice fail (strict_voice=true, isliye voice badli nahi gayi): " + str(ex)[:300])
             print("[tts] Gemini fail, edge-tts fallback:", str(ex)[:300])
             voice = None
     if voice is None:
         voice, spans, total = build_voice(lines, gaps, tone, cfg, workdir)
     music = workdir / "music.wav"
     synth_music(total, tone, music)
+    sfx = workdir / "sfx.wav"
+    ev = sfx_events(spans, total) if callable(sfx_events) else (sfx_events or [])
+    synth_sfx(total, ev, sfx)
     mix = workdir / "mix.wav"
-    # BGM halka + voice ke waqt auto-duck; final loudness normalize
-    flt = ("[0:a]asplit=2[v1][v2];[1:a]volume=0.5[m];"
+    # BGM voice ke waqt auto-duck; SFX duck nahi hote; final loudness normalize
+    flt = ("[0:a]asplit=2[v1][v2];[1:a]volume=0.55[m];"
            "[m][v1]sidechaincompress=threshold=0.04:ratio=10:attack=15:release=350[duck];"
-           "[v2][duck]amix=inputs=2:duration=first:normalize=0,loudnorm=I=-14:TP=-1.5:LRA=11[out]")
-    _ff(["-i", str(voice), "-i", str(music), "-filter_complex", flt, "-map", "[out]",
+           "[2:a]volume=0.8[s];"
+           "[v2][duck][s]amix=inputs=3:duration=first:normalize=0,loudnorm=I=-14:TP=-1.5:LRA=11[out]")
+    _ff(["-i", str(voice), "-i", str(music), "-i", str(sfx), "-filter_complex", flt, "-map", "[out]",
          "-ar", str(SR), "-ac", "2", "-c:a", "pcm_s16le", str(mix)])
     return mix, spans, total
 

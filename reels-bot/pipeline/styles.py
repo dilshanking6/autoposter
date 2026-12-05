@@ -52,7 +52,7 @@ STYLE_THEMES = {
                   accent3="#34d399", accent4="#60a5fa", card="#ffffff0d", border="#fbbf24", pill="#fbbf24", pillText="#0b0b0e")],
 }
 FONT_KEYS = ["poppins", "montserrat", "outfit", "inter", "lexend"]
-TRANSITIONS = ["slide", "zoom", "fade"]
+TRANSITIONS = ["slide", "zoom", "fade", "scroll"]
 
 
 def pick_theme(style, rng: random.Random):
