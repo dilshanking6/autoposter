@@ -169,15 +169,38 @@ def synth_music(dur, tone, path):
     _write(path, out * 0.9)
 
 
-def make_audio(lines, gaps, tone, cfg, workdir):
-    voice, spans, total = build_voice(lines, gaps, tone, cfg, workdir)
+def _process(raw, workdir, light):
+    voice = workdir / "voice.wav"
+    if light:  # Gemini voice already clean: sirf rumble hatao + loudness
+        af = "highpass=f=70,loudnorm=I=-16:TP=-1.5:LRA=9"
+    else:
+        af = ("highpass=f=80,afftdn=nr=10:nf=-45,lowpass=f=11000,"
+              "acompressor=threshold=-18dB:ratio=3:attack=10:release=120,loudnorm=I=-16:TP=-1.5:LRA=9")
+    _ff(["-i", str(raw), "-af", af, "-ar", str(SR), "-ac", "1", str(voice)])
+    return voice
+
+
+def make_audio(lines, gaps, tone, cfg, workdir, scenes_meta=None):
+    import os
+    voice = spans = total = None
+    if scenes_meta and os.getenv("GEMINI_API_KEY") and cfg.get("tts_engine", "gemini") == "gemini":
+        try:
+            from .tts_gemini import build_voice_gemini
+            raw, spans, total = build_voice_gemini(scenes_meta, len(lines), tone, cfg, workdir, cfg["max_sec"])
+            voice = _process(raw, workdir, light=True)
+            print("[tts] Gemini voice use hui")
+        except Exception as ex:
+            print("[tts] Gemini fail, edge-tts fallback:", str(ex)[:300])
+            voice = None
+    if voice is None:
+        voice, spans, total = build_voice(lines, gaps, tone, cfg, workdir)
     music = workdir / "music.wav"
     synth_music(total, tone, music)
     mix = workdir / "mix.wav"
-    # BGM halka + voice ke waqt auto-duck; limiter => clipping/distortion nahi
-    flt = ("[0:a]asplit=2[v1][v2];[1:a]volume=0.55[m];"
+    # BGM halka + voice ke waqt auto-duck; final loudness normalize
+    flt = ("[0:a]asplit=2[v1][v2];[1:a]volume=0.5[m];"
            "[m][v1]sidechaincompress=threshold=0.04:ratio=10:attack=15:release=350[duck];"
-           "[v2][duck]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.92[out]")
+           "[v2][duck]amix=inputs=2:duration=first:normalize=0,loudnorm=I=-14:TP=-1.5:LRA=11[out]")
     _ff(["-i", str(voice), "-i", str(music), "-filter_complex", flt, "-map", "[out]",
          "-ar", str(SR), "-ac", "2", "-c:a", "pcm_s16le", str(mix)])
     return mix, spans, total

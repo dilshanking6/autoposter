@@ -11,6 +11,9 @@ export type Scene = {
   end: number;
   lines: Line[];
   data: any;
+  image?: string | null;
+  stickers?: string[];
+  chips?: string[];
 };
 export type Theme = {
   mode: "light" | "dark";

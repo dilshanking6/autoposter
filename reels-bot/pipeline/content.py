@@ -112,7 +112,8 @@ def _clean_data(t, d, scene):
 
 def normalize(d, cat, material):
     scenes = d.get("scenes")
-    assert isinstance(scenes, list) and 12 <= len(scenes) <= 22, "scenes 12-22 chahiye"
+    n = len(scenes) if isinstance(scenes, list) else 0
+    assert 12 <= n <= 22, f"abhi {n} scenes aaye; 14 se 18 scenes chahiye (har scene me 1-3 lines)"
     out, words, last_chapter = [], 0, "Intro"
     for i, s in enumerate(scenes):
         assert isinstance(s, dict), "scene dict nahi"
@@ -133,8 +134,13 @@ def normalize(d, cat, material):
         assert lines, f"scene {i}: lines nahi"
         ch = _s(s.get("chapter"), 12) or last_chapter
         last_chapter = ch
-        out.append({"type": t, "chapter": ch, "title": _s(s.get("title"), 60), "lines": lines, "data": data})
-    assert 190 <= words <= 400, f"speech words {words} range (190-400) se bahar"
+        stk = [str(x).strip()[:4] for x in (s.get("stickers") or []) if isinstance(x, str) and x.strip()
+               and not any(c.isalnum() for c in x)][:4]
+        chips = [_s(x, 26) for x in (s.get("chips") or []) if x][:3]
+        out.append({"type": t, "chapter": ch, "title": _s(s.get("title"), 60), "lines": lines, "data": data,
+                    "emotion": _s(s.get("emotion"), 70), "image_query": _s(s.get("image_query"), 80),
+                    "stickers": stk, "chips": chips})
+    assert 190 <= words <= 400, f"abhi {words} Hindi shabd aaye; total 250-320 shabd chahiye"
     assert sum(1 for s in out if s["type"] == "recap") >= 1, "recap scene chahiye"
     assert len({s["chapter"] for s in out}) <= 6, "chapters 6 se zyada"
     r = d.get("resource") or {}
@@ -157,17 +163,26 @@ Series: "{series}" — ye PART {part} hai. Tone: {tone}.
 
 {material_block}
 
-Poori video 90-130 second ki hogi (Hindi voice). Script ek JSON me do. Rules:
+Tum ek viral Indian storyteller ho. 90-130 second ki Hindi voice wali video ka script JSON me do.
+STYLE: hook -> kahani/problem -> twist ("wow" moment) -> kaise kaam karta hai (simple example/analogy) -> asar/seekh -> recap.
+Boring technical minutiae (chhote units, strain/version naam, ginti ke numbers) MAT daalo. Insaani kahani, "kyun", surprise aur simple examples daalo.
+
+Rules:
 - "scenes": 14 se 18 scenes. Har scene me 1-3 "lines". Har line 5-12 shabd. Total Hindi speech 250-320 shabd.
-- Har line me "speech" = Devanagari me (English shabd bhi Devanagari me likho, jaise 'एआई', 'रेपो'), aur "caption" = wahi baat Roman Hinglish me (chhota, casual).
-- Scene 1 type "hook": line 1 = shocking HOOK sawal/daava (scroll rokne wala), line 2 = series intro (jaise "{series}, part {part} — aaj hum ... seekhenge/dekhenge").
-- Phir 3 se 5 chapters me poori baat DEEP me samjhao: kya hai, kyun, kaise kaam karta hai, example, galtiyan/trap, practical use.
-- "chapter" = chhota Roman label (max 10 akshar), same chapter ke scenes ek ke baad ek. Total chapters 3 se 6.
+- Har line me "speech" = Devanagari me (English shabd bhi Devanagari me, jaise 'एआई', 'रेपो'), aur "caption" = wahi baat Roman Hinglish me (chhota, casual).
+- Scene 1 type "hook": line 1 = shocking HOOK sawal/daava, line 2 = series intro (jaise "{series}, part {part} — aaj hum ... seekhenge/dekhenge").
+- Phir 3 se 5 chapters me baat samjhao. "chapter" = chhota Roman label (max 10 akshar), same chapter ke scenes ek ke baad ek. Total chapters 3 se 6.
 - Aakhri scene type "recap" (3-5 points). CTA tum mat likho, wo automatic judega.
+- SCREEN PAR DIKHNE WALA TEXT (title, items, labels) = chhota Hinglish/simple English, har item max 4-5 shabd. Lambe English sentences nahi.
+- Har scene me ye extra fields do:
+  "emotion": awaaz ki bhavna English me (jaise "excited and fast", "serious, dramatic", "curious and suspenseful", "warm and reassuring", "shocked, surprised"),
+  "image_query": English me 2-5 shabd, ek real photo-able cheez (insaan/jagah/cheez/ghatna) jo is scene ke topic se match kare (jaise "Alexander Fleming", "petri dish mold", "World War 2 hospital", "programmer laptop code", "server room"). Kam se kam 10 scenes me do; formula/steps me "" chalega.
+  "stickers": 2-3 relevant emoji (jaise ["🦠","💊","🏥"]),
+  "chips": 1-3 chhote punchy labels (max 3 shabd), jaise ["1928!", "Accident se khoj", "Nobel Prize"].
 - Scene "type" aur uska "data" (sirf ye types):
   hook/title: {{"big":"bada text","sub":""}}
   bullets: {{"items":[{{"icon":"emoji","head":"..","sub":".."}}]}} (2-4)
-  formula: {{"formulas":[{{"label":"NAAM","latex":"LaTeX (backslash double: \\\\frac)","note":"..","tone":"blue|red|green|purple"}}]}} (1-2, sirf maths/science me)
+  formula: {{"formulas":[{{"label":"NAAM","latex":"LaTeX (backslash double: \\frac)","note":"..","tone":"blue|red|green|purple"}}]}} (1-2, sirf maths/science me)
   compare: {{"left":{{"head":"..","points":[".."]}},"right":{{"head":"..","points":[".."]}}}}
   steps: {{"items":["step1","step2","step3"]}} (3-5)
   stat: {{"value":"758","label":"..","sub":".."}} (sirf pakka sach number)
@@ -183,7 +198,7 @@ Poori video 90-130 second ki hogi (Hindi voice). Script ek JSON me do. Rules:
 - "topic" (short Hinglish), "caption" (Instagram caption, 2 line, curiosity), "hashtags" (8-10).
 {feedback}
 Sirf JSON:
-{{"topic":"","caption":"","hashtags":[],"scenes":[{{"chapter":"","type":"hook","title":"","lines":[{{"speech":"","caption":""}}],"data":{{}}}}],"resource":{{}}}}
+{{"topic":"","caption":"","hashtags":[],"scenes":[{{"chapter":"","type":"hook","title":"","emotion":"","image_query":"","stickers":[],"chips":[],"lines":[{{"speech":"","caption":""}}],"data":{{}}}}],"resource":{{}}}}
 """
 
 
@@ -233,4 +248,5 @@ def cta_scene(cat, part):
     sp2 = "इस सीरीज़ का अगला पार्ट मिस मत करना, फॉलो कर लीजिए."
     cp2 = f"Is series ka next part miss mat karna, follow kar lo."
     return {"type": "cta", "chapter": "", "title": "Get it", "lines": [{"speech": sp, "caption": cp}, {"speech": sp2, "caption": cp2}],
-            "data": {"keyword": c["keyword"], "what": c["cta"]}}
+            "data": {"keyword": c["keyword"], "what": c["cta"]},
+            "emotion": "warm, friendly and inviting", "image_query": "", "stickers": ["📩", "👇", "🔔"], "chips": ["Follow karo!"]}

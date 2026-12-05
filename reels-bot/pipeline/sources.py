@@ -91,12 +91,18 @@ def hn_material(mode, used, rng):
         if not url or url in used or "youtube.com" in url or "twitter.com" in url or "x.com/" in url:
             continue
         try:
-            text = html_to_text(_get(url).text)
+            html = _get(url).text
+            text = html_to_text(html)
         except Exception:
             continue
         if len(text) < 600:
             continue
-        return {"url": url, "title": h.get("title", ""), "text": text, "facts": f"HN title: {h.get('title','')} (points {h.get('points')})"}
+        from .media import og_image
+        img = og_image(html)
+        if img and img.startswith("/"):
+            img = "/".join(url.split("/")[:3]) + img
+        return {"url": url, "title": h.get("title", ""), "text": text, "og_image": img,
+                "facts": f"HN title: {h.get('title','')} (points {h.get('points')})"}
     return None
 
 
@@ -114,7 +120,8 @@ def devto_material(tags, used, rng):
         body = re.sub(r"\s+", " ", body)[:5500]
         if len(body) < 600:
             continue
-        return {"url": a["url"], "title": a["title"], "text": body, "facts": f"Article: {a['title']} (dev.to, tag {tag})"}
+        return {"url": a["url"], "title": a["title"], "text": body, "og_image": a.get("cover_image") or a.get("social_image"),
+                "facts": f"Article: {a['title']} (dev.to, tag {tag})"}
     return None
 
 

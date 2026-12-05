@@ -57,3 +57,17 @@ TRANSITIONS = ["slide", "zoom", "fade"]
 
 def pick_theme(style, rng: random.Random):
     return dict(rng.choice(STYLE_THEMES[style]))
+
+
+EMOJI_POOL = {
+    "exam_formula": ["🧪", "📐", "🔬", "✏️", "🧠", "💡", "⚡", "🔭"],
+    "business": ["💰", "📈", "🏢", "💡", "🤝", "🚀", "🧠", "🏆"],
+    "invention": ["💡", "⚙️", "🔬", "🧬", "🚀", "🏆", "📜", "🔭"],
+    "tech_app": ["📱", "⚡", "🚀", "🤖", "✨", "🔥", "🧩", "💻"],
+    "github_repo": ["🐙", "💻", "⭐", "🛠️", "🔥", "🧩", "📦", "⚡"],
+    "web_dev": ["🌐", "💻", "🎨", "⚛️", "🧩", "🔥", "⚡", "🛠️"],
+    "ai_agents": ["🤖", "🧠", "⚙️", "🔗", "⚡", "🧩", "🚀", "✨"],
+    "ai_launch": ["🚀", "🤖", "✨", "🔥", "⚡", "🧠", "📣", "💥"],
+}
+EMOTION_DEFAULT = {"serious": "serious and dramatic, slightly slow", "energetic": "excited, fast and energetic",
+                   "storytelling": "warm storytelling, curious and suspenseful"}

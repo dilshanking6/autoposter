@@ -23,7 +23,7 @@ def _fonts():
     return "Helvetica", "Helvetica-Bold"
 
 
-def make_pdf(path, resource, series, part, channel, link=None):
+def make_pdf(path, resource, series, part, channel, link=None, credits=None):
     f, fb = _fonts()
     h1 = ParagraphStyle("h1", fontName=fb, fontSize=21, leading=26, textColor=colors.HexColor("#111827"), spaceAfter=4)
     sub = ParagraphStyle("sub", fontName=f, fontSize=10, leading=14, textColor=colors.HexColor("#6b7280"))
@@ -40,6 +40,11 @@ def make_pdf(path, resource, series, part, channel, link=None):
         st.append(Paragraph(escape(s["heading"]), h2))
         for p in s["points"]:
             st.append(Paragraph(escape(p), body, bulletText="•"))
+    if credits:
+        st.append(Paragraph("Image credits", h2))
+        for c in credits:
+            line = f"{c.get('title','')} — {c.get('artist','')} ({c.get('license','')}) via {c.get('source','')} {c.get('url','')}"
+            st.append(Paragraph(escape(line), sub))
     st += [Spacer(1, 14), HRFlowable(width="100%", color=colors.HexColor("#d1d5db")),
            Paragraph(escape(f"Aur aisi series ke liye follow karo {channel}"), sub)]
     doc.build(st)
