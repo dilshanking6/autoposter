@@ -52,8 +52,22 @@ STYLE_THEMES = {
                   accent3="#34d399", accent4="#60a5fa", card="#ffffff0d", border="#fbbf24", pill="#fbbf24", pillText="#0b0b0e")],
 }
 FONT_KEYS = ["poppins", "montserrat", "outfit", "inter", "lexend"]
-TRANSITIONS = ["slide", "zoom", "fade"]
+TRANSITIONS = ["slide", "zoom", "fade", "scroll"]
 
 
 def pick_theme(style, rng: random.Random):
     return dict(rng.choice(STYLE_THEMES[style]))
+
+
+EMOJI_POOL = {
+    "exam_formula": ["🧪", "📐", "🔬", "✏️", "🧠", "💡", "⚡", "🔭"],
+    "business": ["💰", "📈", "🏢", "💡", "🤝", "🚀", "🧠", "🏆"],
+    "invention": ["💡", "⚙️", "🔬", "🧬", "🚀", "🏆", "📜", "🔭"],
+    "tech_app": ["📱", "⚡", "🚀", "🤖", "✨", "🔥", "🧩", "💻"],
+    "github_repo": ["🐙", "💻", "⭐", "🛠️", "🔥", "🧩", "📦", "⚡"],
+    "web_dev": ["🌐", "💻", "🎨", "⚛️", "🧩", "🔥", "⚡", "🛠️"],
+    "ai_agents": ["🤖", "🧠", "⚙️", "🔗", "⚡", "🧩", "🚀", "✨"],
+    "ai_launch": ["🚀", "🤖", "✨", "🔥", "⚡", "🧠", "📣", "💥"],
+}
+EMOTION_DEFAULT = {"serious": "serious and dramatic, slightly slow", "energetic": "excited, fast and energetic",
+                   "storytelling": "warm storytelling, curious and suspenseful"}

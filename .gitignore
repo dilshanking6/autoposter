@@ -1,6 +1,25 @@
+# Runtime output
 work/
 out/
 node_modules/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.log
+
+# Secrets and local credentials
+.env
+.env.*
+!.env.example
+token.txt
+
+# Generated Remotion files
 remotion/props.json
 remotion/public/audio.wav
-__pycache__/
+remotion/public/img/*
+!remotion/public/img/.gitkeep
+
+# OS files
+.DS_Store
+Thumbs.db

@@ -13,7 +13,8 @@ from .brain import (load_state, save_state, pick_arm, plan_today, nearest_slot, 
 from .config import CFG, ROOT
 from .content import gather, make_script, cta_scene
 from .pdfgen import make_pdf
-from .styles import CATS, FONT_KEYS, TRANSITIONS, pick_theme
+from .styles import CATS, FONT_KEYS, TRANSITIONS, EMOJI_POOL, EMOTION_DEFAULT, pick_theme
+from .media import attach_images
 from . import social
 
 
@@ -40,6 +41,7 @@ def git_push(paths, msg):
 
 # ---------------- decide ----------------
 def cmd_decide():
+    print("== reels-bot v4 (one voice + SFX/music + library + self-improve) ==")
     rng = random.Random()
     state = load_state()
     if os.getenv("IG_ACCESS_TOKEN"):
@@ -118,22 +120,56 @@ def cmd_make():
     print(f"[plan] category={cat} style={style} part={part} slot={slot}")
 
     material = gather(cat, state, rng)
-    script = make_script(cat, part, material, tone)
+    recent = [p["topic"] for p in state["posts"][-30:]]
+    script = make_script(cat, part, material, tone, recent)
     scenes_in = script["scenes"] + [cta_scene(cat, part)]
 
-    lines, gaps, index = [], [], []
+    # defaults: stickers / emotion
+    for s in scenes_in:
+        if not s.get("stickers"):
+            s["stickers"] = rng.sample(EMOJI_POOL[cat], 2)
+        s["emotion"] = s.get("emotion") or EMOTION_DEFAULT[tone]
+
+    # topic ke hisaab se photos
+    credits = attach_images(scenes_in, material, ROOT / "remotion" / "public" / "img", cat)
+
+    lines, gaps, index, meta = [], [], [], []
     for si, s in enumerate(scenes_in):
+        ids = []
         for li, l in enumerate(s["lines"]):
+            ids.append(len(lines))
             lines.append(l["speech"])
             gaps.append(0.16 if li < len(s["lines"]) - 1 else 0.38)
             index.append((si, li))
+        meta.append({"idx": ids, "lines": [l["speech"] for l in s["lines"]], "emotion": s["emotion"]})
 
     work = ROOT / "work"
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir()
-    mix, spans, total = make_audio(lines, gaps, tone, CFG, work)
+    def sfx_events(sp, tot):
+        """Remotion ke same timing formulas: scene whoosh, sticker pop, chip click, hook boom, stat ding."""
+        starts = [sp[m["idx"][0]][0] for m in meta]
+        ev = []
+        for si, sc in enumerate(scenes_in):
+            st = 0.0 if si == 0 else starts[si]
+            nxt = starts[si + 1] if si + 1 < len(starts) else tot
+            d = nxt - st
+            if si == 0:
+                ev.append((0.25, "boom"))
+            else:
+                ev.append((max(0, st - 0.05), "whoosh"))
+            for i, _ in enumerate(sc.get("stickers", [])[:4]):
+                ev.append((st + min(0.35 + i * 0.85, d * 0.55), "pop"))
+            for i, _ in enumerate(sc.get("chips", [])[:3]):
+                ev.append((st + min(0.9 + i * 1.1, d * 0.7), "click"))
+            if sc["type"] in ("stat", "bars", "recap"):
+                ev.append((st + 0.45, "ding"))
+        return ev
+
+    mix, spans, total = make_audio(lines, gaps, tone, CFG, work, meta, sfx_events)
 
     scenes = [{"type": s["type"], "chapter": s["chapter"] or "Resource", "title": s["title"], "lines": [], "data": s["data"],
+               "image": s.get("image"), "stickers": s["stickers"], "chips": s.get("chips", []),
                "start": 0, "end": 0} for s in scenes_in]
     for (si, li), (a, b) in zip(index, spans):
         cap = scenes_in[si]["lines"][li]["caption"]
@@ -160,7 +196,7 @@ def cmd_make():
     slug = f"{cat}-p{part}-{now.strftime('%Y%m%d')}-{rng.randint(100, 999)}"
     pdf_local = (out / "resource.pdf") if dry else (ROOT / "docs" / "resources" / f"{slug}.pdf")
     pdf_local.parent.mkdir(parents=True, exist_ok=True)
-    make_pdf(pdf_local, script["resource"], c["series"], part, CFG["channel_name"], primary or None)
+    make_pdf(pdf_local, script["resource"], c["series"], part, CFG["channel_name"], primary or None, credits)
     if dry:
         print("[dry-run] post nahi kiya. Video + PDF artifact me milenge.")
         return
@@ -174,7 +210,8 @@ def cmd_make():
     write_index(state["posts"] + [record])
     git_push(["docs"], f"resource: {slug} [skip ci]")  # DM se pehle PDF live ho jaye
 
-    caption = (script["caption"].strip() + f"\n\n👉 Comment '{c['keyword']}' — {c['link_label']} seedha DM me!\n\n"
+    credit_line = "\n📸 Images: Wikimedia Commons / Pexels (credits PDF me)" if credits else ""
+    caption = (script["caption"].strip() + f"\n\n👉 Comment '{c['keyword']}' — {c['link_label']} seedha DM me!{credit_line}\n\n"
                + " ".join(script["hashtags"] + CFG.get("extra_hashtags", [])))[:2200]
     url, pid = social.upload_video(video)
     record["media_id"] = social.publish_reel(url, caption)
@@ -203,7 +240,12 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("cmd", choices=["decide", "make", "inbox", "refresh-token"])
     a = ap.parse_args()
-    {"decide": cmd_decide, "make": cmd_make, "inbox": cmd_inbox, "refresh-token": cmd_refresh}[a.cmd]()
+    try:
+        {"decide": cmd_decide, "make": cmd_make, "inbox": cmd_inbox, "refresh-token": cmd_refresh}[a.cmd]()
+    except Exception as ex:
+        from .health import record
+        record(a.cmd, ex)
+        raise
 
 
 if __name__ == "__main__":
