@@ -1,0 +1,10 @@
+[
+ {
+  "ts": "2026-12-05 11:11",
+  "cmd": "make",
+  "error": "Command '['npx', 'remotion', 'render', 'src/index.ts', 'Reel', '/home/runner/work/autoposter/autoposter/out/reel.mp4', '--props=/home/runner/work/autoposter/autoposter/remotion/props.json', '--codec=h264', '--audio-codec=aac', '--audio-bitrate=192k', '--crf=21', '--pixel-format=yuv420p', '--scale=0.",
+  "trace": "Traceback (most recent call last):\n  File \"/home/runner/work/autoposter/autoposter/pipeline/run.py\", line 244, in main\n    {\"decide\": cmd_decide, \"make\": cmd_make, \"inbox\": cmd_inbox, \"refresh-token\": cmd_refresh}[a.cmd]()\n  File \"/home/runner/work/autoposter/autoposter/pipeline/run.py\", line 192, in cmd_make\n    render(props, mix, video)\n  File \"/home/runner/work/autoposter/autoposter/pipeline/run.py\", line 76, in render\n    subprocess.run(cmd, cwd=rem, check=True)\n  File \"/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/subprocess.py\", line 571, in run\n    raise CalledProcessError(retcode, process.args,\nsubprocess.CalledProcessError: Command '['npx', 'remotion', 'render', 'src/index.ts', 'Reel', '/home/runner/work/autoposter/autoposter/out/reel.mp4', '--props=/home/runner/work/autoposter/autoposter/remotion/props.json', '--codec=h264', '--audio-codec=aac', '--audio-bitrate=192k', '--crf=21', '--pixel-format=yuv420p', '--scale=0.6666666666666666', '--concurrency=3', '--timeout=120000', '--enforce-audio-track']' returned non-zero exit status 1.\n",
+  "fixable": false,
+  "status": "open"
+ }
+]
