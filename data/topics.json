@@ -1,0 +1,109 @@
+{
+ "exam_formula": [
+  {
+   "topic": "Class 9 Physics - Light Refraction: Snell's Law trick with angle swapping"
+  },
+  {
+   "topic": "Class 9 Chemistry - Acid‑Base Neutralisation: common ion trap in titration"
+  },
+  {
+   "topic": "Class 10 Physics - Ohm’s Law: resistance shortcut using series‑parallel trap"
+  },
+  {
+   "topic": "Class 10 Chemistry - Balancing Redox: oxidation‑number shortcut trick"
+  },
+  {
+   "topic": "Class 11 Mathematics - Trigonometric Identities: “sin²+cos²=1” trap in solving equations"
+  },
+  {
+   "topic": "Class 11 Physics - Work‑Energy Theorem: hidden work trick on inclined planes"
+  },
+  {
+   "topic": "Class 11 Chemistry - Mole Concept: using Avogadro’s number as a quick conversion trap"
+  },
+  {
+   "topic": "Class 12 Mathematics - Quadratic Equations: sum‑product trick to avoid discriminant errors"
+  },
+  {
+   "topic": "Class 12 Physics - Electrostatics: field line trap using symmetry"
+  },
+  {
+   "topic": "Class 12 Chemistry - Gibbs Free Energy: sign‑trick for spontaneity"
+  },
+  {
+   "topic": "Class 9 Mathematics - Pythagoras Theorem: shortcut for finding missing side in right trian"
+  },
+  {
+   "topic": "Class 10 Biology - Enzyme Activity: temperature trap and optimal rate trick"
+  },
+  {
+   "topic": "Class 11 Biology - Genetics: Punnett square shortcut for dihybrid crosses"
+  },
+  {
+   "topic": "Class 12 Mathematics - Integration by Substitution: u‑trick trap for complex integrals"
+  },
+  {
+   "topic": "Class 12 Physics - AC Circuits: phasor diagram shortcut to avoid phase‑angle mistakes"
+  }
+ ],
+ "business": [
+  {
+   "topic": "Ferrari ke insult ne banayi Lamborghini: EGO se khadi hui car company",
+   "wiki_title": "Ferruccio Lamborghini"
+  },
+  {
+   "topic": "Red Bull ki 'Kachra Dabba' marketing strategy: Empty cans se banaya brand",
+   "wiki_title": "Red Bull"
+  },
+  {
+   "topic": "Kodak ne khud digital camera banaya aur khud hi barbaad ho gaya",
+   "wiki_title": "Kodak"
+  },
+  {
+   "topic": "Cadbury me keede nikle to Amitabh Bachchan ne company ko kaise bachaya?",
+   "wiki_title": "Cadbury"
+  },
+  {
+   "topic": "Blockbuster ne Netflix ko $50M me khareedne se mana kar diya tha",
+   "wiki_title": "Netflix"
+  },
+  {
+   "topic": "Cinema hall me Medium popcorn ka trap: Samjho Decoy Effect",
+   "wiki_title": "Decoy effect"
+  },
+  {
+   "topic": "Do sage bhaiyo ki dushmani ne banaye Puma aur Adidas",
+   "wiki_title": "Dassler brothers feud"
+  },
+  {
+   "topic": "New Coke Disaster: Duniya ke sabse bade brand ki sabse badi galti",
+   "wiki_title": "New Coke"
+  },
+  {
+   "topic": "Xerox ne mouse aur screen banayi par faayda Steve Jobs le gaye",
+   "wiki_title": "Xerox PARC"
+  },
+  {
+   "topic": "Nintendo ke dhokhe ne kaise janm diya Sony PlayStation ko",
+   "wiki_title": "PlayStation (console)"
+  },
+  {
+   "topic": "IKEA Effect: Khud furniture jodte ho isliye wo mehenga lagta hai",
+   "wiki_title": "IKEA effect"
+  },
+  {
+   "topic": "Harley-Davidson ka perfume: Brand extension kaise fail hota hai?",
+   "wiki_title": "Harley-Davidson"
+  },
+  {
+   "topic": "Amul ka cooperative model: Doodh bechne walo ne middle-men kaise hataye",
+   "wiki_title": "Amul"
+  }
+ ],
+ "invention": [
+  {
+   "topic": "Grace Hopper ke computer language COBOL ki kahani: pehli programmer ka impact",
+   "wiki_title": "Grace Hopper"
+  }
+ ]
+}
