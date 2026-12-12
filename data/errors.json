@@ -54,5 +54,13 @@
   "trace": "Traceback (most recent call last):\n  File \"/home/runner/work/autoposter/autoposter/pipeline/run.py\", line 252, in main\n    {\"decide\": cmd_decide, \"make\": cmd_make, \"inbox\": cmd_inbox, \"refresh-token\": cmd_refresh}[a.cmd]()\n  File \"/home/runner/work/autoposter/autoposter/pipeline/run.py\", line 130, in cmd_make\n    material = gather(cat, state, rng)\n               ^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/runner/work/autoposter/autoposter/pipeline/content.py\", line 49, in gather\n    raise RuntimeError(f\"{cat}: material nahi mila (source down ya sab repeat). Baad me phir try hoga.\")\nRuntimeError: ai_launch: material nahi mila (source down ya sab repeat). Baad me phir try hoga.\n",
   "fixable": false,
   "status": "open"
+ },
+ {
+  "ts": "2026-12-12 07:05",
+  "cmd": "make",
+  "error": "Instagram API 400: {\"error\":{\"message\":\"Invalid OAuth 2.0 Access Token\",\"type\":\"IGApiException\",\"code\":190,\"error_data\":{},\"fbtrace_id\":\"ADT_rXIvoMSjuQ9aXgNSUH6\"}}",
+  "trace": "Traceback (most recent call last):\n  File \"/home/runner/work/autoposter/autoposter/pipeline/run.py\", line 252, in main\n    {\"decide\": cmd_decide, \"make\": cmd_make, \"inbox\": cmd_inbox, \"refresh-token\": cmd_refresh}[a.cmd]()\n  File \"/home/runner/work/autoposter/autoposter/pipeline/run.py\", line 225, in cmd_make\n    record[\"media_id\"] = social.publish_reel(url, caption)\n                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/runner/work/autoposter/autoposter/pipeline/social.py\", line 62, in publish_reel\n    uid = user_id()\n          ^^^^^^^^^\n  File \"/home/runner/work/autoposter/autoposter/pipeline/social.py\", line 42, in user_id\n    return os.getenv(\"IG_USER_ID\") or me()[\"user_id\"]\n                                      ^^^^\n  File \"/home/runner/work/autoposter/autoposter/pipeline/social.py\", line 36, in me\n    j = _get(\"me\", fields=\"user_id,username\")\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/runner/work/autoposter/autoposter/pipeline/social.py\", line 26, in _get\n    return _chk(requests.get(f\"{_base()}/{path}\", headers=_hdr(), params=params, timeout=40))\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/runner/work/autoposter/autoposter/pipeline/social.py\", line 21, in _chk\n    raise RuntimeError(f\"Instagram API {r.status_code}: {r.text[:500]}\")\nRuntimeError: Instagram API 400: {\"error\":{\"message\":\"Invalid OAuth 2.0 Access Token\",\"type\":\"IGApiException\",\"code\":190,\"error_data\":{},\"fbtrace_id\":\"ADT_rXIvoMSjuQ9aXgNSUH6\"}}\n",
+  "fixable": false,
+  "status": "open"
  }
 ]
