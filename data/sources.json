@@ -5,7 +5,9 @@
   "devtools",
   "opensource",
   "react",
-  "automation"
+  "automation",
+  "frontend",
+  "backend"
  ],
  "gh_topics": [
   "web-development",
@@ -17,6 +19,14 @@
   "nodejs",
   "productivity-tools",
   "automation",
-  "llm-apps"
+  "llm-apps",
+  "web-framework",
+  "ai-models",
+  "cli-tools",
+  "open-source-project",
+  "typescript-library",
+  "react-hooks",
+  "devops-automation",
+  "llm-integration"
  ]
 }

@@ -44,6 +44,51 @@
   },
   {
    "topic": "Class 12 Physics - AC Circuits: phasor diagram shortcut to avoid phase‑angle mistakes"
+  },
+  {
+   "topic": "Class 9 Physics - Motion: v²-u²=2as trick for distance without time, trap: sign convention"
+  },
+  {
+   "topic": "Class 9 Chemistry - Structure of Atom: Bohr's model shortcut for energy levels, trap: conf"
+  },
+  {
+   "topic": "Class 9 Mathematics - Polynomials: Remainder Theorem trick to find remainder in 5 sec, tra"
+  },
+  {
+   "topic": "Class 10 Physics - Magnetic Effects of Current: Right Hand Thumb Rule trick for field dire"
+  },
+  {
+   "topic": "Class 10 Chemistry - Carbon Compounds: Homologous series trick to write formula CnH2n+2, t"
+  },
+  {
+   "topic": "Class 10 Mathematics - Coordinate Geometry: Section Formula trick using ratio k:1, trap: m"
+  },
+  {
+   "topic": "Class 11 Physics - Thermodynamics: First Law sign convention trick (Q-W vs Q+W), trap: wor"
+  },
+  {
+   "topic": "Class 11 Chemistry - Chemical Bonding: VSEPR trick for shape using steric number, trap: co"
+  },
+  {
+   "topic": "Class 11 Mathematics - Permutations & Combinations: Gap Method trick for 'no two together'"
+  },
+  {
+   "topic": "Class 12 Physics - Magnetism: Magnetic Dipole Moment trick for revolving charge (i=A*q/T),"
+  },
+  {
+   "topic": "Class 12 Chemistry - Electrochemistry: Nernst Equation trick for concentration cells (E=0."
+  },
+  {
+   "topic": "Class 12 Mathematics - Differential Equations: Integrating Factor trick for Linear DE (IF="
+  },
+  {
+   "topic": "Class 9 Biology - Tissues: Meristematic vs Permanent trick (division capacity), trap: conf"
+  },
+  {
+   "topic": "Class 10 Biology - Heredity: Mendel's Law of Independent Assortment trick (FOIL method for"
+  },
+  {
+   "topic": "Class 11 Biology - Plant Physiology: Transpiration Pull trick (Cohesion-Tension), trap: th"
   }
  ],
  "business": [
@@ -90,7 +135,68 @@
   {
    "topic": "Amul ka cooperative model: Doodh bechne walo ne middle-men kaise hataye",
    "wiki_title": "Amul"
+  },
+  {
+   "topic": "Zomato ka hyper-local delivery model: Kaise city‑wise micro‑fulfilment centres ne growth k",
+   "wiki_title": "Zomato"
+  },
+  {
+   "topic": "Reliance Jio ki disruptive pricing strategy: Free data se telecom market ko kaise badla",
+   "wiki_title": "Jio"
+  },
+  {
+   "topic": "Patanjali Ayurved ka brand positioning: Bharat ki cultural identity ko product story se ka",
+   "wiki_title": "Patanjali Ayurved"
+  },
+  {
+   "topic": "OYO Rooms ka asset‑light franchise model: Scaling hospitality without owning property ka r",
+   "wiki_title": "OYO Rooms"
+  },
+  {
+   "topic": "Paytm ka digital payments ecosystem: Early mover advantage aur regulatory challenges ka ca",
+   "wiki_title": "Paytm"
+  },
+  {
+   "topic": "Byju's ka edtech subscription model: Content localisation aur aggressive acquisition se ma",
+   "wiki_title": "Byju's"
+  },
+  {
+   "topic": "Tata Motors ka Nano pricing fiasco: Low‑cost mass market product ka design‑to‑price mismat",
+   "wiki_title": "Tata Nano"
+  },
+  {
+   "topic": "Flipkart ka cash‑on‑delivery trust network: Rural India me payment risk ko kaise manage ki",
+   "wiki_title": "Flipkart"
+  },
+  {
+   "topic": "Mahindra & Mahindra ki electric tractor launch: Agritech + clean energy ka synergy",
+   "wiki_title": "Mahindra & Mahindra"
+  },
+  {
+   "topic": "Swiggy ka cloud‑kitchen experiment: Virtual brands se margin boost aur operational agility",
+   "wiki_title": "Swiggy"
+  },
+  {
+   "topic": "Hindustan Unilever ka 'Sustainable Living Plan': Brand equity ko ESG metrics se kaise link",
+   "wiki_title": "Hindustan Unilever"
+  },
+  {
+   "topic": "Myntra ka fashion‑tech AI recommendation engine: Personalisation se conversion rate kaise ",
+   "wiki_title": "Myntra"
+  },
+  {
+   "topic": "Godrej Agrovet ka agri‑input diversification: Rural supply chain integration ka profit dri",
+   "wiki_title": "Godrej Agrovet"
   }
  ],
- "invention": []
+ "invention": [
+  {
+   "topic": "Marie Curie ki Radioactivity ki khoj: pehli mahila scientist ka safar",
+   "wiki_title": "Marie Curie"
+  },
+  {
+   "topic": "Ada Lovelace aur pehli Computer Program: 19th century ki kahani",
+   "wiki_title": "Ada Lovelace"
+  }
+ ]
 }
