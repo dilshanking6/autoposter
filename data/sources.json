@@ -7,7 +7,13 @@
   "react",
   "automation",
   "frontend",
-  "backend"
+  "backend",
+  "javascript",
+  "typescript",
+  "css",
+  "html",
+  "node",
+  "docker"
  ],
  "gh_topics": [
   "web-development",
@@ -27,6 +33,15 @@
   "typescript-library",
   "react-hooks",
   "devops-automation",
-  "llm-integration"
+  "llm-integration",
+  "javascript",
+  "css",
+  "html",
+  "docker",
+  "kubernetes",
+  "graphql",
+  "testing",
+  "performance",
+  "ci-cd"
  ]
 }
