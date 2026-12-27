@@ -13,7 +13,12 @@
   "css",
   "html",
   "node",
-  "docker"
+  "docker",
+  "fullstack",
+  "cloudnative",
+  "machinelearning",
+  "mobiledev",
+  "uiux"
  ],
  "gh_topics": [
   "web-development",
@@ -42,6 +47,15 @@
   "graphql",
   "testing",
   "performance",
-  "ci-cd"
+  "ci-cd",
+  "full-stack",
+  "cloud-native",
+  "machine-learning",
+  "devops-tools",
+  "mobile-development",
+  "ui-ux",
+  "testing-framework",
+  "data-visualization",
+  "security-tools"
  ]
 }
